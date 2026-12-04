@@ -177,9 +177,31 @@
   .saveslots button.on { border-color: var(--flesh); background: var(--flesh); color: var(--night); }
   .saveslots button.used:not(.on) { color: var(--sage); }
 
+  /* Wi-Fi */
+  #wifiBtn { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 240px; background: transparent; }
+  #wifiBtn span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 15px; }
+  #wifiBtn.off { color: var(--sage); }
+  .bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 18px; flex: none; }
+  .bars i { display: block; width: 4px; border-radius: 2px; background: var(--line); }
+  .bars i:nth-child(1) { height: 25%; } .bars i:nth-child(2) { height: 50%; } .bars i:nth-child(3) { height: 75%; } .bars i:nth-child(4) { height: 100%; }
+  .bars i.lit { background: var(--leaf); }
+  .nets { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 14px; }
+  .net { display: flex; align-items: center; gap: 12px; text-align: left; min-height: 58px; }
+  .net .ssid { flex: 1; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .net small { color: var(--sage); font: 600 13px var(--label); letter-spacing: .06em; }
+  .net.active { border-color: var(--rind); background: var(--rind-dark); }
+  .wstatus { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 16px; background: var(--rind-dark);
+             border: 2px solid var(--line); margin-bottom: 10px; }
+  .wstatus .big { font: 600 20px var(--round); }
+  .busy { color: var(--amber); font: 600 16px var(--round); margin: 6px 0; min-height: 22px; }
+  .pwrow { display: flex; gap: 8px; align-items: center; }
+  .pwrow .nameinput { flex: 1; }
+  .lock { font-size: 14px; }
+
   #toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); z-index: 20; background: var(--amber); color: var(--night);
            font: 600 17px var(--round); padding: 12px 20px; border-radius: 14px; display: none; max-width: 80vw; text-align: center; }
   #toast.on { display: block; }
+  #toast.good { background: var(--leaf); }
 </style>
 </head>
 <body>
@@ -230,6 +252,7 @@
     <button data-view="system">System</button>
   </nav>
   <span class="grow"></span>
+  <button id="wifiBtn" class="off" title="Wi-Fi"><span class="bars" id="wifiBars"><i></i><i></i><i></i><i></i></span><span id="wifiName">Wi-Fi</span></button>
   <div class="meter"><span id="dspText">DSP –</span><div class="track"><div class="fill" id="dspFill"></div></div></div>
   <button id="bypassBtn">Bypass</button>
 </header>
@@ -262,6 +285,16 @@
   <!-- SYSTEM -->
   <section class="view" id="view-system">
     <div class="grid">
+      <div class="card">
+        <h2>Wi-Fi</h2>
+        <div class="bigtitle" id="wifiTitle">…</div>
+        <div class="row"><span>Address</span><span id="wifiIp">–</span></div>
+        <div class="row"><span>Signal</span><span id="wifiSignal">–</span></div>
+        <div class="row"><span>Saved networks</span><span id="wifiSaved">–</span></div>
+        <div class="actions"><button class="primary" id="wifiOpen">Wi-Fi networks…</button></div>
+        <p class="hint">Not needed to play. Wi-Fi is for updates, downloading NAM models and IRs, and reaching this computer
+          from another one. Networks you join are saved on the stick.</p>
+      </div>
       <div class="card">
         <h2>Audio interface</h2>
         <div class="bigtitle" id="card">…</div>
@@ -356,8 +389,8 @@ function changed(key, value) {
   sig[key] = v; return true;
 }
 
-function toast(text) {
-  const t = $('toast'); t.textContent = text; t.classList.add('on');
+function toast(text, good) {
+  const t = $('toast'); t.textContent = text; t.classList.add('on'); t.classList.toggle('good', !!good);
   clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 4500);
 }
 
@@ -365,7 +398,7 @@ async function post(url, body) {
   try {
     const r = await fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
     const j = await r.json();
-    if (!j.ok) toast('The pedal is not ready yet');
+    if (!j.ok && !(body && body.op === 'wifi_status')) toast('The pedal is not ready yet');
     return j.ok;
   } catch (e) { toast('Status page not reachable'); return false; }
 }
@@ -374,10 +407,10 @@ const sysAct = (a) => post('/api/action', {action: a});
 
 /* ---------------------------------------------------------------- dialogs */
 function openDialog(...content) {
-  $('dialog').replaceChildren(...content);
+  $('dialog').replaceChildren(...content.filter(c => c !== null && c !== undefined && c !== false));
   $('scrim').classList.add('on');
 }
-function closeDialog() { $('scrim').classList.remove('on'); $('dialog').replaceChildren(); }
+function closeDialog() { wifiView = null; $('scrim').classList.remove('on'); $('dialog').replaceChildren(); }
 $('scrim').addEventListener('click', (e) => { if (e.target === $('scrim')) closeDialog(); });
 
 function confirmBox(title, text, okLabel, onOk, danger) {
@@ -435,18 +468,7 @@ function saveDialog(preferSlot) {
     note.textContent = slots[slot] ? `Slot ${bankLabel(slot)} has "${slots[slot].name}": saving replaces it.` : `Saves into the empty slot ${bankLabel(slot)}.`;
   }
   drawSlots();
-  const keys = 'QWERTYUIOPASDFGHJKL-ZXCVBNM.!&1234567890'.split('');
-  let upper = true;
-  const kbd = el('div', {class: 'kbd'});
-  function drawKeys() {
-    kbd.replaceChildren(...keys.map(k => el('button', {text: upper ? k : k.toLowerCase(),
-      onclick: () => { if (input.value.length < NAME_LEN) input.value += upper ? k : k.toLowerCase(); }})),
-      el('button', {class: 'wide', text: upper ? 'abc' : 'ABC', onclick: () => { upper = !upper; drawKeys(); }}),
-      el('button', {class: 'wide', text: 'space', onclick: () => { if (input.value.length < NAME_LEN) input.value += ' '; }}),
-      el('button', {class: 'wide', text: '⌫', onclick: () => { input.value = input.value.slice(0, -1); }}),
-      el('button', {class: 'wide', text: 'clear', onclick: () => { input.value = ''; }}));
-  }
-  drawKeys();
+  const kbd = keyboard(input, NAME_LEN, {upper: true, symbols: "-_.'&!#+", allow: CHARSET});
   const doSave = () => {
     const n = clean(input.value).trim();
     if (!n) { toast('Give the preset a name'); return; }
@@ -460,6 +482,164 @@ function saveDialog(preferSlot) {
        el('button', {class: 'pink', text: 'Save', onclick: doSave})));
   setTimeout(() => input.focus(), 50);
 }
+/* On-screen keyboard (Steam Deck, touch screens). opts: upper (start in capitals), symbols (the ?123 page
+   adds these), allow (only these characters). Works next to a real keyboard. */
+function keyboard(input, max, opts) {
+  const letters = "qwertyuiopasdfghjkl.zxcvbnm-_@".split('');
+  const digits = '1234567890'.split('');
+  const syms = [...(opts.symbols || '')];
+  let upper = !!opts.upper, page = 'abc';
+  const kbd = el('div', {class: 'kbd'});
+  const add = (ch) => {
+    if (opts.allow && !opts.allow.includes(ch)) return;
+    if (input.value.length < max) { input.value += ch; input.dispatchEvent(new Event('input')); }
+  };
+  function draw() {
+    let keys = page === 'abc' ? [...digits, ...letters.map(k => upper ? k.toUpperCase() : k)] : [...digits, ...syms];
+    if (opts.allow) keys = keys.map(k => opts.allow.includes(k) ? k : null);      // keep the rows aligned
+    kbd.replaceChildren(...keys.map(k => k === null ? el('span') : el('button', {text: k, onclick: () => add(k)})),
+      el('button', {class: 'wide', text: page === 'abc' ? (upper ? 'abc' : 'ABC') : 'ABC', onclick: () => {
+        if (page !== 'abc') { page = 'abc'; upper = true; } else upper = !upper; draw(); }}),
+      syms.length ? el('button', {class: 'wide', text: page === 'abc' ? '?123' : 'abc', onclick: () => { page = page === 'abc' ? 'sym' : 'abc'; draw(); }}) : null,
+      el('button', {class: 'wide', text: 'space', onclick: () => add(' ')}),
+      el('button', {class: 'wide', text: '⌫', onclick: () => { input.value = input.value.slice(0, -1); input.dispatchEvent(new Event('input')); }}),
+      el('button', {class: 'wide', text: 'clear', onclick: () => { input.value = ''; input.dispatchEvent(new Event('input')); }}));
+  }
+  draw();
+  return kbd;
+}
+
+/* ---------------------------------------------------------------- Wi-Fi */
+let wifiView = null;        // null | 'list' | {ssid, hidden} (password page) while the Wi-Fi dialog is open
+let wifiSeen = -1;           // -1 = page just loaded: don't repeat an old result
+const wifiState = () => (S && S.pedal.latest.wifi) || {};
+
+function bars(signal) {
+  const n = signal === null || signal === undefined ? 0 : signal >= 75 ? 4 : signal >= 50 ? 3 : signal >= 25 ? 2 : 1;
+  const b = el('span', {class: 'bars'});
+  for (let k = 1; k <= 4; k++) b.append(el('i', {class: k <= n ? 'lit' : ''}));
+  return b;
+}
+
+function openWifi() {
+  wifiView = 'list';
+  sig.wifi = null;
+  pedal({op: 'wifi_scan'});
+  openDialog(el('div', {id: 'wifiBody'}));
+  drawWifi();
+}
+
+function drawWifi() {
+  const body = $('wifiBody');
+  if (!body || !wifiView) return;
+  const w = wifiState(), st = w.status || {};
+  if (wifiView !== 'list') return;        // the password page is static: don't redraw under the user's typing
+  if (!changed('wifi', [st, w.saved, w.networks, w.busy])) return;
+
+  const head = el('div', {class: 'wstatus'}, bars(st.connected ? st.signal : null),
+    el('div', {class: 'grow'},
+      el('div', {class: 'big', text: !st.device ? 'No Wi-Fi adapter found' : st.connected ? `Connected to ${st.ssid || 'Wi-Fi'}` : 'Not connected'}),
+      el('div', {class: 'hint', text: st.connected && st.ip ? `Address ${st.ip} · ${st.hostname || ''}` :
+        (st.device ? 'Pick a network below.' : 'Plug in a USB Wi-Fi adapter or use a network cable.')})));
+  const nets = (w.networks || []).map(n => Object.assign({}, n,
+    {active: !!(st.connected && st.ssid === n.ssid), known: n.known || (w.saved || []).includes(n.ssid)}));
+  const list = el('div', {class: 'nets'}, ...nets.map(n => el('button', {class: 'net' + (n.active ? ' active' : ''),
+      onclick: () => {
+        if (n.active) return;
+        if (n.known || !n.secure) { pedal({op: 'wifi_connect', ssid: n.ssid}); }
+        else { wifiView = {ssid: n.ssid, hidden: false}; passwordPage(); }
+      }},
+    bars(n.signal), el('span', {class: 'ssid', text: n.ssid}),
+    n.secure ? el('span', {class: 'lock', title: n.security || 'secured', text: '🔒'}) : el('small', {text: 'OPEN'}),
+    n.active ? el('small', {class: 'ok', text: 'CONNECTED'}) : n.known ? el('small', {text: 'SAVED'}) : null)));
+  if (!nets.length) list.append(el('p', {class: 'hint', text: w.busy ? 'Looking for networks…' : 'No networks found yet: tap Scan.'}));
+
+  const saved = (w.saved || []);
+  const savedBox = saved.length ? el('div', {},
+    el('h2', {text: 'Saved networks'}),
+    el('div', {class: 'nets'}, ...saved.map(ssid => el('div', {class: 'pwrow'},
+      el('span', {class: 'grow', style: 'font-size:17px', text: ssid}),
+      el('button', {class: 'danger', text: 'Forget', onclick: () => {
+        wifiView = null;
+        confirmBox(`Forget ${ssid}?`, 'This computer stops joining it by itself. You can add it again any time.', 'Forget',
+          () => { pedal({op: 'wifi_forget', ssid}); openWifi(); }, true);
+      }}))))) : null;
+
+  $('wifiBody').replaceChildren(el('h3', {text: 'Wi-Fi'}), head,
+    el('div', {class: 'busy', text: w.busy || ''}),
+    el('h2', {text: 'Networks in range'}), list, savedBox,
+    el('div', {class: 'foot'},
+      el('button', {class: 'ghost', text: 'Hidden network…', onclick: () => { wifiView = {ssid: '', hidden: true}; passwordPage(); }}),
+      el('span', {class: 'grow'}),
+      el('button', {text: 'Scan', disabled: !!w.busy, onclick: () => pedal({op: 'wifi_scan'})}),
+      el('button', {class: 'primary', text: 'Done', onclick: () => { wifiView = null; closeDialog(); }})));
+}
+
+function passwordPage() {
+  const v = wifiView;
+  const ssidIn = el('input', {class: 'nameinput', maxlength: 32, placeholder: 'Network name', spellcheck: 'false', autocomplete: 'off'});
+  const pwIn = el('input', {class: 'nameinput', type: 'password', maxlength: 63, placeholder: 'Password',
+                            spellcheck: 'false', autocomplete: 'off'});
+  const show = el('button', {text: 'Show', onclick: () => { pwIn.type = pwIn.type === 'password' ? 'text' : 'password'; show.textContent = pwIn.type === 'password' ? 'Show' : 'Hide'; }});
+  let target = v.hidden ? ssidIn : pwIn;
+  const kbHolder = el('div');
+  const symbols = "-_.@#$%&*+=!?/:;,'\"()[]~^<>|{}`";
+  const setTarget = (inp, max) => { target = inp; kbHolder.replaceChildren(keyboard(inp, max, {symbols})); };
+  ssidIn.addEventListener('focus', () => setTarget(ssidIn, 32));
+  pwIn.addEventListener('focus', () => setTarget(pwIn, 63));
+  setTarget(target, target === ssidIn ? 32 : 63);
+  const note = el('p', {class: 'hint', text: 'Wi-Fi passwords have 8 to 63 characters. Leave it empty for an open network.'});
+  const go = () => {
+    const ssid = v.hidden ? ssidIn.value.trim() : v.ssid;
+    const pw = pwIn.value;
+    if (!ssid) { toast('Type the network name'); return; }
+    if (pw && (pw.length < 8 || pw.length > 63)) { toast('Wi-Fi passwords have 8 to 63 characters'); return; }
+    pedal({op: 'wifi_connect', ssid, password: pw || null, hidden: !!v.hidden});
+    pwIn.value = '';
+    wifiView = 'list'; sig.wifi = null;
+    openDialog(el('div', {id: 'wifiBody'})); drawWifi();
+  };
+  [ssidIn, pwIn].forEach(i => i.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); }));
+  openDialog(el('h3', {text: v.hidden ? 'Hidden network' : `Join ${v.ssid}`}),
+    v.hidden ? ssidIn : null, v.hidden ? el('div', {style: 'height:8px'}) : null,
+    el('div', {class: 'pwrow'}, pwIn, show), kbHolder, note,
+    el('div', {class: 'foot'},
+      el('button', {class: 'ghost', text: 'Back', onclick: () => { wifiView = 'list'; sig.wifi = null; openDialog(el('div', {id: 'wifiBody'})); drawWifi(); }}),
+      el('button', {class: 'primary', text: 'Connect', onclick: go})));
+  setTimeout(() => target.focus(), 50);
+}
+
+function drawWifiStatus() {
+  const w = wifiState(), st = w.status;
+  const btn = $('wifiBtn');
+  if (S && S.pedal.connected) {
+    const r = w.result;
+    if (wifiSeen < 0) wifiSeen = r ? r.id : 0;
+    else if (r && r.id > wifiSeen) {
+      if (wifiView === 'list') pedal({op: 'wifi_scan'});     // refresh the list after connect / forget
+      wifiSeen = r.id; toast(r.msg, r.ok);
+    }
+  }
+  if (!st) { btn.className = 'off'; $('wifiName').textContent = 'Wi-Fi'; return; }
+  const on = !!st.connected;
+  btn.className = on ? '' : 'off';
+  $('wifiName').textContent = on ? (st.ssid || 'Wi-Fi') : (st.device ? 'Not connected' : 'No Wi-Fi');
+  [...$('wifiBars').children].forEach((b, k) => b.classList.toggle('lit', on && st.signal !== null && k < (st.signal >= 75 ? 4 : st.signal >= 50 ? 3 : st.signal >= 25 ? 2 : 1)));
+  $('wifiTitle').textContent = !st.device ? 'No Wi-Fi adapter' : on ? `Connected to ${st.ssid || 'Wi-Fi'}` : 'Not connected';
+  $('wifiTitle').className = 'bigtitle ' + (on ? 'ok' : '');
+  $('wifiIp').textContent = on && st.ip ? `${st.ip} (${st.hostname || ''})` : '–';
+  $('wifiSignal').textContent = on && st.signal !== null && st.signal !== undefined ? `${st.signal}%` : '–';
+  $('wifiSaved').textContent = (w.saved || []).length ? w.saved.join(', ') : 'none';
+}
+
+/* ask melon-pedald for the Wi-Fi status now and then (it only sends it when asked or after a change) */
+let wifiAsked = 0;
+function askWifi() {
+  const now = Date.now();
+  const every = wifiView || document.querySelector('#view-system.on') ? 5000 : 20000;
+  if (S && S.pedal.connected && now - wifiAsked > every) { wifiAsked = now; pedal({op: 'wifi_status'}); }
+}
+
 function clean(s) { return [...(s || '')].filter(c => CHARSET.includes(c)).join('').slice(0, NAME_LEN); }
 function bankLabel(i) { return `${Math.floor(i / 6) + 1}-${String(i % 6 + 1).padStart(2, '0')}`; }
 
@@ -686,6 +866,7 @@ function render() {
   const s = S; if (!s) return;
   const p = s.pedal, L = p.latest || {}, st = L.state;
   drawSystem(s);
+  drawWifiStatus(); drawWifi(); askWifi();
   const benching = (s.units || {})['melon-bench'] === 'active';
   const ready = p.connected && st;
   $('waiting').classList.toggle('on', !ready && !document.querySelector('#view-system.on'));
@@ -720,6 +901,8 @@ document.querySelectorAll('nav button').forEach(b => b.addEventListener('click',
 }));
 $('bypassBtn').addEventListener('click', () => pedal({op: 'bypass'}));
 $('saveBtn').addEventListener('click', () => saveDialog());
+$('wifiBtn').addEventListener('click', openWifi);
+$('wifiOpen').addEventListener('click', openWifi);
 document.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => {
   const a = b.dataset.act;
   if (a === 'poweroff') confirmBox('Power off?', 'The computer shuts down. Presets are already saved on the stick.', 'Power off', () => sysAct(a), true);

@@ -1,0 +1,8 @@
+// Melon StudioFX (same rule as the pedal's setup-wifi-control.sh): melon-pedald runs as the user melon
+// (group netdev) and may scan, add, change and delete NetworkManager connections without a password,
+// so Wi-Fi can be set up from the GUI and the phone app.
+polkit.addRule(function(action, subject) {
+    if (action.id.indexOf("org.freedesktop.NetworkManager.") == 0 && subject.isInGroup("netdev")) {
+        return polkit.Result.YES;
+    }
+});

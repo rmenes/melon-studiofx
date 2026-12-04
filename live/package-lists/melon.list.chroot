@@ -80,6 +80,11 @@ fonts-noto-core
 bluez
 network-manager
 wpasupplicant
+# Wi-Fi from the GUI: polkit lets the melon user (group netdev) manage NetworkManager; regulatory database
+polkitd
+wireless-regdb
+iw
+rfkill
 
 # --- handy on a live stick
 nano

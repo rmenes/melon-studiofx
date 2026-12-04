@@ -2,7 +2,7 @@
 """Melon StudioFX status page (v0.1): http://127.0.0.1:8080, shown full screen by the kiosk.
 
 Play page: presets (load / save), the chain (add, replace, move, remove, on/off), the selected block's
-parameters, bypass. System page: audio interface, computer, benchmark, power.
+parameters, bypass. System page: Wi-Fi (scan, connect, forget), audio interface, computer, benchmark, power.
 
 It talks to melon-pedald through the same remote API as the phone app (127.0.0.1:5601, one JSON
 object per line; protocol at the top of melon_pedald/remote.py). Standard library only.
@@ -26,7 +26,8 @@ CTYPES = {".svg": "image/svg+xml", ".png": "image/png", ".ttf": "font/ttf", ".wo
           ".txt": "text/plain; charset=utf-8"}
 # remote API ops the page may send as they are (see melon_pedald/remote.py)
 PEDAL_OPS = {"set", "bypass", "load_plugin", "add_block", "remove_block", "move_block", "block_on",
-             "select_block", "load_preset", "save_preset", "get"}
+             "select_block", "load_preset", "save_preset", "get",
+             "wifi_status", "wifi_scan", "wifi_connect", "wifi_forget"}
 
 
 def read_kv(path):
@@ -60,6 +61,7 @@ class PedalLink:
         self.latest = {}
         self.errors = []
         self.error_id = 0
+        self.result_id = 0
         threading.Thread(target=self._run, daemon=True).start()
 
     def _run(self):
@@ -110,6 +112,16 @@ class PedalLink:
             elif ev == "bypass":
                 if st:
                     st["bypass"] = bool(msg.get("on"))
+            elif ev == "wifi":
+                # each Wi-Fi message carries only the fields that changed (melon_pedald/wifi.py): merge them
+                w = self.latest.setdefault("wifi", {})
+                for k, v in msg.items():
+                    if k == "ev":
+                        continue
+                    if k == "result" and v:
+                        self.result_id += 1
+                        v = dict(v, id=self.result_id)
+                    w[k] = v
             else:
                 self.latest[ev] = msg
 
@@ -225,7 +237,12 @@ def pedal_op(link, req):
         return False
     if req["op"] == "save_preset":
         req = {"op": "save_preset", "slot": int(req["slot"]), "name": str(req.get("name", ""))[:32]}
-    print("pedal:", json.dumps(req), flush=True)
+    elif req["op"] == "wifi_connect":
+        pw = req.get("password")
+        req = {"op": "wifi_connect", "ssid": str(req.get("ssid", ""))[:64], "hidden": bool(req.get("hidden")),
+               "password": None if pw in (None, "") else str(pw)[:63]}
+    # the Wi-Fi password never goes to the log
+    print("pedal:", json.dumps(dict(req, password="***") if req.get("password") else req), flush=True)
     return link.send(req)
 
 

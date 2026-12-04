@@ -30,6 +30,11 @@ fi
 install -d -o "$OWNER" -g "$GROUP" -m 2775 "$DATA" "$DATA/media" "$DATA/media/NAM" "$DATA/media/IR" \
     "$DATA/config" "$DATA/config/audio.d" "$DATA/logs"
 
+# Wi-Fi networks saved from the GUI: NetworkManager keeps them on the stick (keyfile path in
+# /etc/NetworkManager/conf.d/50-melon-studiofx.conf; NetworkManager starts after this script)
+install -d -o root -g root -m 700 "$DATA/network" "$DATA/network/system-connections"
+rfkill unblock wifi 2>/dev/null || true
+
 # Settings: /etc/default/melon-pedal points to /data/config/melon-pedal, so edits survive reboots
 if [ ! -f "$DATA/config/melon-pedal" ]; then
     install -o "$OWNER" -g "$GROUP" -m 664 /usr/share/melon-studiofx/melon-pedal.default "$DATA/config/melon-pedal"

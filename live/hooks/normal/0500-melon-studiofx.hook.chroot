@@ -6,6 +6,8 @@ echo "== Melon StudioFX setup"
 
 # group for the NAM / IR media folders (the live user "melon" joins it via user-default-groups)
 getent group melon-media >/dev/null || groupadd --system melon-media
+# netdev: may manage NetworkManager (Wi-Fi from the GUI; polkit rule 50-melon-networkmanager.rules)
+getent group netdev >/dev/null || groupadd --system netdev
 
 # the user "melon" (uid 1000, no password) exists in the image itself, so the services and the autologin
 # never depend on live-config creating it at boot. /home/melon is re-created by data-setup when the
@@ -25,13 +27,15 @@ bash /opt/melon/system/setup-usb-import.sh || true
 
 chmod 755 /usr/local/lib/melon-studiofx/* /etc/systemd/system-generators/melon-cpu-affinity
 chmod 440 /etc/sudoers.d/melon-studiofx
+chmod 644 /etc/polkit-1/rules.d/50-melon-networkmanager.rules
 
 # copy of the defaults where the pedal expects them (replaced by a link to /data/config at boot)
 install -m 644 /usr/share/melon-studiofx/melon-pedal.default /etc/default/melon-pedal
 
 # services
 systemctl enable melon-studiofx-data.service melon-pedal.target melon-jack.service melon-modhost.service \
-    melon-pedald.service melon-status.service melon-kiosk.service melon-bench-auto.service bluetooth.service
+    melon-pedald.service melon-status.service melon-kiosk.service melon-bench-auto.service bluetooth.service \
+    NetworkManager.service
 # the pedal's LCD service doesn't exist on a laptop
 systemctl mask melon-display.service
 
