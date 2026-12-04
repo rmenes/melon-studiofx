@@ -4,222 +4,746 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Melon StudioFX</title>
+<link rel="icon" href="/branding/melon-icon-64.png">
 <style>
-  :root { --ground:#0D1610; --surface:#172A1F; --line:#2E4A39; --cream:#F3ECD6; --sage:#93AC9A; --dim:#7A9582;
-          --lime:#A6E07A; --amber:#FFB547; --red:#C8262B; }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--ground); color: var(--cream); font: 16px/1.35 "DejaVu Sans", "Noto Sans", sans-serif; }
-  header { display: flex; align-items: center; gap: 18px; padding: 14px 22px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
-  .logo { font-size: 26px; font-weight: 700; } .logo small { color: var(--lime); font-size: 13px; letter-spacing: .1em; margin-left: 6px; }
+  @font-face { font-family: "Fredoka"; src: url("/fonts/Fredoka-Variable.ttf") format("truetype"); font-weight: 300 700; }
+  @font-face { font-family: "Barlow SC"; src: url("/fonts/BarlowSemiCondensed-Medium.ttf") format("truetype"); font-weight: 500; }
+  @font-face { font-family: "Barlow SC"; src: url("/fonts/BarlowSemiCondensed-SemiBold.ttf") format("truetype"); font-weight: 600; }
+  @font-face { font-family: "Barlow SC"; src: url("/fonts/BarlowSemiCondensed-Bold.ttf") format("truetype"); font-weight: 700; }
+
+  /* Melon palette (branding/: rind, flesh, seeds) */
+  :root {
+    --night: #0F2016; --rind-dark: #1E3A2B; --surface: #173022; --surface-2: #21402F; --line: #2E4A39;
+    --cream: #F4FBE9; --sage: #93AC9A; --dim: #6F8C79; --leaf: #7FD68A; --rind: #4CB35A; --rind-deep: #2F8A3E;
+    --flesh: #FF5D73; --flesh-dark: #C8384E; --amber: #FFB547;
+    --round: "Fredoka", "DejaVu Sans", sans-serif; --label: "Barlow SC", "DejaVu Sans Condensed", "DejaVu Sans", sans-serif;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--night); color: var(--cream); font: 500 16px/1.35 var(--label);
+         user-select: none; overflow: hidden; display: flex; flex-direction: column; }
+  /* faint seed pattern */
+  body::before { content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .05;
+    background-image: radial-gradient(ellipse 4px 7px at 20px 20px, var(--cream) 60%, transparent 62%),
+                      radial-gradient(ellipse 4px 7px at 70px 60px, var(--cream) 60%, transparent 62%);
+    background-size: 100px 90px; }
+  button { font: 600 16px var(--round); color: var(--cream); background: var(--surface-2); border: 2px solid var(--line);
+           border-radius: 14px; min-height: 48px; padding: 0 16px; cursor: pointer; touch-action: manipulation; }
+  button:hover { border-color: var(--rind); }
+  button:active { transform: translateY(1px); }
+  button:focus-visible { outline: 3px solid var(--leaf); outline-offset: 2px; }
+  button:disabled { opacity: .4; cursor: default; }
+  button.primary { background: var(--rind); border-color: var(--rind); color: var(--night); }
+  button.pink { background: var(--flesh); border-color: var(--flesh); color: var(--night); }
+  button.ghost { background: transparent; }
+  button.danger { border-color: var(--flesh-dark); color: var(--flesh); background: transparent; }
+
+  /* header */
+  header { display: flex; align-items: center; gap: 14px; padding: 10px 18px; background: var(--rind-dark);
+           border-bottom: 4px solid var(--rind); position: relative; z-index: 2; }
+  header::after { content: ""; position: absolute; left: 0; right: 0; bottom: -8px; height: 4px; background: var(--cream); opacity: .9; }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand svg.slice { width: 64px; height: 38px; }
+  .word { font: 700 34px/1 var(--round); letter-spacing: -1px; color: var(--cream); }
+  .word small { display: block; font: 600 12px/1 var(--round); letter-spacing: .42em; color: var(--leaf); margin-top: 3px; }
+  nav { display: flex; gap: 6px; margin-left: 14px; }
+  nav button { background: transparent; border-color: transparent; color: var(--sage); }
+  nav button.on { color: var(--cream); border-color: var(--rind); background: var(--surface); }
   .grow { flex: 1; }
-  .pill { padding: 4px 10px; border-radius: 12px; background: var(--surface); color: var(--sage); font-size: 14px; }
-  .ok { color: var(--lime); } .warn { color: var(--amber); } .bad { color: #FF7B7B; }
-  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; padding: 16px 22px; }
-  section { background: var(--surface); border-radius: 12px; padding: 14px 16px; }
-  section.wide { grid-column: 1 / -1; }
-  h2 { margin: 0 0 10px; font-size: 13px; letter-spacing: .08em; color: var(--sage); }
-  .big { font-size: 30px; font-weight: 700; }
-  .row { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; }
+  .meter { display: flex; flex-direction: column; gap: 4px; min-width: 150px; font: 600 13px var(--label); color: var(--sage); letter-spacing: .06em; }
+  .meter .track { height: 10px; border-radius: 5px; background: var(--night); overflow: hidden; }
+  .meter .fill { height: 100%; width: 0; background: var(--rind); border-radius: 5px; transition: width .3s; }
+  .meter .fill.hot { background: var(--amber); } .meter .fill.over { background: var(--flesh); }
+  #bypassBtn { min-width: 150px; font-size: 18px; }
+  #bypassBtn.on { background: var(--flesh); border-color: var(--flesh); color: var(--night); animation: pulse 1.6s infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(255,93,115,.25); } }
+
+  main { flex: 1; overflow-y: auto; padding: 22px 22px 30px; position: relative; z-index: 1; }
+  .view { display: none; } .view.on { display: block; }
+  h2 { margin: 0 0 10px; font: 700 13px var(--label); letter-spacing: .14em; color: var(--sage); text-transform: uppercase; }
+  .card { background: var(--surface); border: 2px solid var(--line); border-radius: 20px; padding: 16px 18px; }
+  .hint { color: var(--dim); font-size: 15px; }
+
+  /* current preset */
+  .current { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; }
+  .badge { min-width: 74px; height: 64px; border-radius: 16px; background: var(--leaf); color: var(--night);
+           display: grid; place-items: center; font: 700 30px var(--round); padding: 0 10px; }
+  .badge.live { background: var(--surface-2); color: var(--sage); font-size: 18px; }
+  .pname { font: 600 34px/1.1 var(--round); }
+  .psub { color: var(--sage); font-size: 16px; }
+  .chip-edited { font: 700 13px var(--label); letter-spacing: .08em; background: var(--amber); color: var(--night);
+                 border-radius: 8px; padding: 3px 8px; margin-left: 10px; vertical-align: middle; }
+
+  /* presets */
+  .banks { display: flex; gap: 6px; margin-bottom: 8px; align-items: center; }
+  .banks button { min-height: 40px; padding: 0 14px; font-size: 14px; }
+  .banks button.on { background: var(--rind-deep); border-color: var(--rind); }
+  .slots { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+  .slot { min-height: 74px; text-align: left; padding: 8px 12px; display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
+  .slot .n { font: 700 13px var(--label); color: var(--sage); letter-spacing: .08em; }
+  .slot .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 18px; }
+  .slot.empty { background: transparent; border-style: dashed; color: var(--dim); }
+  .slot.empty .t { font-size: 15px; }
+  .slot.on { background: var(--flesh); border-color: var(--flesh); color: var(--night); }
+  .slot.on .n { color: var(--night); }
+
+  /* chain */
+  .chainwrap { margin-top: 22px; }
+  .chain { display: flex; align-items: stretch; gap: 0; overflow-x: auto; padding: 6px 2px 12px; }
+  .jack { align-self: center; font: 700 13px var(--label); letter-spacing: .1em; color: var(--sage); background: var(--rind-dark);
+          border: 2px solid var(--line); border-radius: 12px; padding: 10px 10px; }
+  .wire { align-self: center; width: 22px; height: 4px; background: var(--rind); flex: none; }
+  .block { position: relative; flex: none; width: 168px; min-height: 104px; text-align: left; padding: 10px 12px 10px 16px;
+           border-radius: 18px; display: flex; flex-direction: column; gap: 2px; overflow: hidden; }
+  .block::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 7px; background: var(--rind); }
+  .block .cat { font: 700 12px var(--label); letter-spacing: .12em; color: var(--sage); text-transform: uppercase; }
+  .block .nm { font: 600 18px/1.15 var(--round); padding-right: 30px; overflow-wrap: anywhere; }
+  .block .cost { font-size: 13px; color: var(--dim); margin-top: auto; }
+  .block.off { opacity: .5; } .block.off::before { background: var(--dim); }
+  .block.sel { border-color: var(--flesh); background: var(--rind-dark); box-shadow: 0 0 0 3px rgba(255,93,115,.25); }
+  .block.sel::before { background: var(--flesh); }
+  .pwr { position: absolute; right: 8px; top: 8px; width: 34px; height: 34px; min-height: 0; padding: 0; border-radius: 50%;
+         display: grid; place-items: center; background: var(--night); }
+  .pwr svg { width: 18px; height: 18px; }
+  .pwr.lit { border-color: var(--leaf); color: var(--leaf); }
+  .addblock { flex: none; width: 104px; min-height: 104px; border-style: dashed; background: transparent; color: var(--leaf); font-size: 34px; }
+
+  /* selected block */
+  .blockpanel { margin-top: 16px; }
+  .bphead { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  .bphead .title { font: 600 24px var(--round); }
+  .bphead .cat { color: var(--sage); font: 700 13px var(--label); letter-spacing: .12em; text-transform: uppercase; }
+  .tools { display: flex; gap: 8px; flex-wrap: wrap; }
+  .params { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+  .param { background: var(--rind-dark); border: 2px solid var(--line); border-radius: 16px; padding: 10px 14px 12px; }
+  .param .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .param .lbl { font: 700 13px var(--label); letter-spacing: .1em; color: var(--sage); text-transform: uppercase;
+                white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .param .val { font: 600 22px var(--round); white-space: nowrap; }
+  .param .val small { font-size: 13px; color: var(--sage); margin-left: 2px; }
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 34px; background: transparent; margin: 6px 0 0; touch-action: none; }
+  input[type=range]::-webkit-slider-runnable-track { height: 10px; border-radius: 5px;
+    background: linear-gradient(90deg, var(--rind) var(--p, 0%), var(--night) var(--p, 0%)); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -9px; border-radius: 50%;
+    background: var(--flesh); border: 4px solid var(--cream); box-shadow: 0 2px 0 var(--night); }
+  .seg { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .seg button { min-height: 40px; padding: 0 12px; font-size: 14px; }
+  .seg button.on { background: var(--rind); border-color: var(--rind); color: var(--night); }
+  select { font: 600 16px var(--round); color: var(--cream); background: var(--surface-2); border: 2px solid var(--line);
+           border-radius: 12px; min-height: 44px; width: 100%; margin-top: 8px; padding: 0 10px; }
+
+  .empty-state { display: flex; align-items: center; gap: 20px; padding: 10px 6px; }
+  .empty-state svg { width: 150px; height: 90px; flex: none; }
+  .empty-state .big { font: 600 24px var(--round); }
+
+  /* system */
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+  .row { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+  .row:last-of-type { border-bottom: 0; }
   .row span:first-child { color: var(--sage); }
-  button { font: inherit; min-height: 44px; padding: 0 16px; border-radius: 8px; border: 2px solid var(--line);
-           background: transparent; color: var(--cream); cursor: pointer; }
-  button:hover, button:focus-visible { border-color: var(--lime); outline: none; }
-  button.on { background: var(--lime); color: var(--ground); border-color: var(--lime); font-weight: 700; }
-  button.danger { border-color: var(--red); }
-  .chain { display: flex; gap: 8px; flex-wrap: wrap; }
-  .chip { min-width: 120px; text-align: left; padding: 6px 10px; }
-  .chip .cat { font-size: 11px; letter-spacing: .07em; color: var(--sage); display: block; }
-  .chip.off { opacity: .45; }
-  .chip.sel { border-color: var(--lime); }
-  .presets { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
-  .presets button { min-height: 52px; font-size: 14px; padding: 0 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  .presets button.empty { color: var(--dim); border-style: dashed; }
-  .bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; margin: 6px 0; }
-  .bar div { height: 100%; background: var(--lime); }
+  .ok { color: var(--leaf); } .warn { color: var(--amber); } .bad { color: var(--flesh); }
   .log { font: 13px/1.4 monospace; color: var(--sage); white-space: pre-wrap; margin-top: 8px; }
-  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
-  #notice { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--amber); color: var(--ground);
-            padding: 10px 18px; border-radius: 8px; font-weight: 700; display: none; }
-  .hint { color: var(--dim); font-size: 14px; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .bigtitle { font: 600 22px var(--round); margin-bottom: 6px; }
+
+  /* waiting screen */
+  #waiting { position: fixed; inset: 0; background: var(--night); z-index: 5; display: none; flex-direction: column;
+             align-items: center; justify-content: center; gap: 14px; text-align: center; }
+  #waiting.on { display: flex; }
+  #waiting svg { width: 300px; height: 176px; animation: bob 2.4s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(-10px) rotate(-3deg); } }
+  #waiting .msg { font: 600 28px var(--round); }
+  #waiting .sub { color: var(--sage); }
+
+  /* dialogs */
+  .scrim { position: fixed; inset: 0; background: rgba(6,14,9,.72); z-index: 10; display: none; align-items: center; justify-content: center; padding: 20px; }
+  .scrim.on { display: flex; }
+  .dialog { background: var(--surface); border: 3px solid var(--rind); border-radius: 24px; padding: 20px 22px; width: min(920px, 100%);
+            max-height: 92vh; overflow-y: auto; box-shadow: 0 0 0 6px var(--cream), 0 0 0 10px var(--rind); }
+  .dialog h3 { margin: 0 0 12px; font: 600 24px var(--round); }
+  .dialog .foot { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; position: sticky; bottom: -20px;
+                  background: var(--surface); padding: 10px 0 6px; }
+  .picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin-bottom: 14px; }
+  .picker button { text-align: left; min-height: 56px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .picker button small { color: var(--sage); font: 600 13px var(--label); }
+  .picker button.cur { border-color: var(--flesh); }
+  .nameinput { width: 100%; font: 600 26px var(--round); color: var(--cream); background: var(--night); border: 2px solid var(--rind);
+               border-radius: 14px; padding: 8px 14px; letter-spacing: .02em; }
+  .kbd { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; margin-top: 12px; }
+  .kbd button { min-height: 42px; padding: 0; font-size: 18px; }
+  .kbd .wide { grid-column: span 2; }
+  .saveslots { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin-top: 12px; }
+  .saveslots button { min-height: 40px; font-size: 13px; padding: 2px 8px; overflow: hidden; text-align: left; white-space: nowrap; text-overflow: ellipsis; }
+  .saveslots button.on { border-color: var(--flesh); background: var(--flesh); color: var(--night); }
+  .saveslots button.used:not(.on) { color: var(--sage); }
+
+  #toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); z-index: 20; background: var(--amber); color: var(--night);
+           font: 600 17px var(--round); padding: 12px 20px; border-radius: 14px; display: none; max-width: 80vw; text-align: center; }
+  #toast.on { display: block; }
 </style>
 </head>
 <body>
+
+<!-- The Melon mascot (branding/melon-mascot.svg), with open or closed eyes -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="slice" viewBox="4 16 232 124">
+      <path d="M10,24 A110,110 0 0 0 230,24 Z" fill="#4CB35A"/>
+      <path d="M15,24 A105,105 0 0 0 225,24" fill="none" stroke="#1E3A2B" stroke-opacity="0.35" stroke-width="5" stroke-dasharray="12 16" stroke-linecap="round"/>
+      <path d="M20,24 A100,100 0 0 0 220,24 Z" fill="#F4FBE9"/>
+      <path d="M28,24 A92,92 0 0 0 212,24 Z" fill="#FF5D73"/>
+      <ellipse cx="80" cy="84" rx="11" ry="6.5" fill="#FFFFFF" fill-opacity="0.45"/>
+      <ellipse cx="160" cy="84" rx="11" ry="6.5" fill="#FFFFFF" fill-opacity="0.45"/>
+      <ellipse cx="58" cy="48" rx="3.5" ry="6" fill="#1E3A2B" transform="rotate(-50 58 48)"/>
+      <ellipse cx="182" cy="48" rx="3.5" ry="6" fill="#1E3A2B" transform="rotate(50 182 48)"/>
+      <ellipse cx="78" cy="106" rx="3.5" ry="6" fill="#1E3A2B" transform="rotate(-25 78 106)"/>
+      <ellipse cx="162" cy="106" rx="3.5" ry="6" fill="#1E3A2B" transform="rotate(25 162 106)"/>
+      <ellipse cx="120" cy="118" rx="3.5" ry="6" fill="#1E3A2B"/>
+      <path d="M10,24 A110,110 0 0 0 230,24 Z" fill="none" stroke="#1E3A2B" stroke-width="6" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="face-open" viewBox="4 16 232 124">
+      <ellipse cx="97" cy="62" rx="8" ry="11" fill="#1E3A2B"/>
+      <ellipse cx="143" cy="62" rx="8" ry="11" fill="#1E3A2B"/>
+      <circle cx="95" cy="57.5" r="3" fill="#FFFFFF"/>
+      <circle cx="141" cy="57.5" r="3" fill="#FFFFFF"/>
+      <path d="M107,80 Q120,95 133,80" fill="none" stroke="#1E3A2B" stroke-width="5" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="face-sleep" viewBox="4 16 232 124">
+      <path d="M88,62 Q97,70 106,62" fill="none" stroke="#1E3A2B" stroke-width="5" stroke-linecap="round"/>
+      <path d="M134,62 Q143,70 152,62" fill="none" stroke="#1E3A2B" stroke-width="5" stroke-linecap="round"/>
+      <path d="M112,86 L128,86" fill="none" stroke="#1E3A2B" stroke-width="5" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="power" viewBox="0 0 24 24">
+      <path d="M12 3v8" stroke="currentColor" stroke-width="3" stroke-linecap="round" fill="none"/>
+      <path d="M6.3 7.2a8 8 0 1 0 11.4 0" stroke="currentColor" stroke-width="3" stroke-linecap="round" fill="none"/>
+    </symbol>
+  </defs>
+</svg>
+
 <header>
-  <span class="logo">melon<small>STUDIOFX</small></span>
-  <span class="pill" id="version">v…</span>
+  <div class="brand">
+    <svg class="slice" id="headSlice"><use href="#slice"/><use href="#face-open" id="headFace"/></svg>
+    <div class="word">melon<small>STUDIOFX</small></div>
+  </div>
+  <nav>
+    <button class="on" data-view="play">Play</button>
+    <button data-view="system">System</button>
+  </nav>
   <span class="grow"></span>
-  <span class="pill" id="persist">…</span>
-  <span class="pill" id="dsp">DSP …</span>
-  <button id="bypass" onclick="act({action:'bypass'})">Bypass</button>
+  <div class="meter"><span id="dspText">DSP –</span><div class="track"><div class="fill" id="dspFill"></div></div></div>
+  <button id="bypassBtn">Bypass</button>
 </header>
 
 <main>
-  <section class="wide">
-    <h2>PRESET</h2>
-    <div class="big" id="preset">Waiting for the pedal…</div>
-    <div class="hint" id="pedalhint"></div>
-    <h2 style="margin-top:14px">CHAIN</h2>
-    <div class="chain" id="chain"></div>
-    <h2 style="margin-top:14px">PRESETS</h2>
-    <div class="presets" id="presets"></div>
-  </section>
-
-  <section>
-    <h2>AUDIO INTERFACE</h2>
-    <div class="big" id="card" style="font-size:22px">…</div>
-    <div class="row"><span>Buffer</span><span id="buffer">…</span></div>
-    <div class="row"><span>DSP load / peak</span><span id="load">…</span></div>
-    <div class="bar"><div id="loadbar" style="width:0%"></div></div>
-    <div class="row"><span>Xruns</span><span id="xruns">…</span></div>
-    <div class="row"><span>Services</span><span id="units">…</span></div>
-    <div class="actions"><button onclick="act({action:'restart'})">Restart audio</button></div>
-    <p class="hint">Plug in any class-compliant USB interface: the pedal switches to it by itself (the one plugged in last wins).</p>
-  </section>
-
-  <section>
-    <h2>THIS COMPUTER</h2>
-    <div class="row"><span>CPU</span><span id="cpu">…</span></div>
-    <div class="row"><span>Kernel</span><span id="kernel">…</span></div>
-    <div class="row"><span>Audio cores / other</span><span id="cores">…</span></div>
-    <div class="row"><span>Storage</span><span id="storage">…</span></div>
-    <div class="row"><span>NAM models / IRs</span><span id="media">…</span></div>
-    <p class="hint">To add NAM models and IRs: on any computer, put them in folders <b>put_NAM_here</b> and <b>put_IR_here</b>
-      on a FAT32/exFAT stick and plug it in here. They are copied to this stick.</p>
-  </section>
-
-  <section>
-    <h2>BENCHMARK</h2>
-    <div class="row"><span>Cost table</span><span id="bench">…</span></div>
-    <div class="log" id="benchlog"></div>
-    <div class="actions"><button onclick="act({action:'bench'})">Run benchmark</button></div>
-    <p class="hint">Measures every Melon Plugin on this computer (about 2–3 minutes, no sound meanwhile).
-      The pedal uses it to refuse chains that would not fit.</p>
-  </section>
-
-  <section>
-    <h2>POWER</h2>
-    <div class="actions">
-      <button class="danger" onclick="confirmAct('poweroff')">Power off</button>
-      <button onclick="confirmAct('reboot')">Restart</button>
+  <!-- PLAY -->
+  <section class="view on" id="view-play">
+    <div class="current">
+      <div class="badge live" id="curBadge">LIVE</div>
+      <div class="grow">
+        <div class="pname" id="curName">…</div>
+        <div class="psub" id="curSub"></div>
+      </div>
+      <button class="pink" id="saveBtn">Save preset</button>
     </div>
-    <p class="hint">Footswitch: the Livtra NexFoot works as on the pedal. Other MIDI footswitches: see PEDALD_ARGS in
-      /data/config/melon-pedal.</p>
+
+    <div class="card">
+      <div class="banks" id="banks"><h2 style="margin:0 10px 0 0">Presets</h2></div>
+      <div class="slots" id="slots"></div>
+    </div>
+
+    <div class="chainwrap card">
+      <h2>Chain <span class="hint" style="letter-spacing:0;text-transform:none;font-weight:500">· tap a block to edit it, the round button turns it on or off</span></h2>
+      <div class="chain" id="chain"></div>
+    </div>
+
+    <div class="blockpanel card" id="blockPanel"></div>
+  </section>
+
+  <!-- SYSTEM -->
+  <section class="view" id="view-system">
+    <div class="grid">
+      <div class="card">
+        <h2>Audio interface</h2>
+        <div class="bigtitle" id="card">…</div>
+        <div class="row"><span>Buffer</span><span id="buffer">…</span></div>
+        <div class="row"><span>DSP load / peak</span><span id="load">…</span></div>
+        <div class="row"><span>Xruns</span><span id="xruns">…</span></div>
+        <div class="row"><span>Services</span><span id="units">…</span></div>
+        <div class="actions"><button data-act="restart">Restart audio</button></div>
+        <p class="hint">Plug in any class-compliant USB interface: the pedal switches to it by itself (the one plugged in last wins).</p>
+      </div>
+      <div class="card">
+        <h2>This computer</h2>
+        <div class="row"><span>CPU</span><span id="cpu">…</span></div>
+        <div class="row"><span>Kernel</span><span id="kernel">…</span></div>
+        <div class="row"><span>Audio cores / other</span><span id="cores">…</span></div>
+        <div class="row"><span>Storage</span><span id="storage">…</span></div>
+        <div class="row"><span>Saved on the stick</span><span id="persist">…</span></div>
+        <div class="row"><span>NAM models / IRs</span><span id="media">…</span></div>
+        <p class="hint">To add NAM models and IRs: on any computer, put them in folders <b>put_NAM_here</b> and <b>put_IR_here</b>
+          on a FAT32/exFAT stick and plug it in here. They are copied to this stick.</p>
+      </div>
+      <div class="card">
+        <h2>Benchmark</h2>
+        <div class="row"><span>Cost table</span><span id="bench">…</span></div>
+        <div class="log" id="benchlog"></div>
+        <div class="actions"><button data-act="bench">Run benchmark</button></div>
+        <p class="hint">Measures every Melon Plugin on this computer (about 2–3 minutes, no sound meanwhile).
+          The pedal uses it to refuse chains that would not fit.</p>
+      </div>
+      <div class="card">
+        <h2>Power</h2>
+        <div class="bigtitle" id="version">Melon StudioFX</div>
+        <div class="actions">
+          <button class="danger" data-act="poweroff">Power off</button>
+          <button data-act="reboot">Restart</button>
+        </div>
+        <p class="hint">Footswitch: the Livtra NexFoot works as on the pedal. Other MIDI footswitches: see PEDALD_ARGS in
+          /data/config/melon-pedal. Keyboard: Space = bypass, ← → = select block, 1–6 = preset in this bank.</p>
+      </div>
+    </div>
   </section>
 </main>
-<div id="notice"></div>
+
+<div id="waiting">
+  <svg><use href="#slice"/><use href="#face-sleep"/></svg>
+  <div class="msg" id="waitMsg">Waking up the melon…</div>
+  <div class="sub" id="waitSub">JACK, mod-host and melon-pedald are starting.</div>
+</div>
+
+<div class="scrim" id="scrim"><div class="dialog" id="dialog"></div></div>
+<div id="toast"></div>
 
 <script>
+'use strict';
 const $ = (id) => document.getElementById(id);
-let last = null;
+const CAT_ORDER = ['gate', 'pitch', 'synth', 'comp', 'drive', 'amp', 'cab', 'mod', 'delay', 'reverb', 'eq'];
+const NAME_LEN = 16;
+const CHARSET = " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.'&!#+";
 
-function notice(text) {
-  const n = $('notice'); n.textContent = text; n.style.display = 'block';
-  clearTimeout(notice.t); notice.t = setTimeout(() => n.style.display = 'none', 4000);
+let S = null;            // last /api/status
+let bank = 0;            // preset bank shown (0-3)
+let bankTouched = false; // the user picked a bank: don't follow the loaded preset
+let seenError = 0;
+const sig = {};          // section -> signature of what is drawn (rebuild only on change: clicks never get lost)
+const dragging = new Set();
+
+function el(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k === 'text') e.textContent = v;
+    else if (v !== null && v !== undefined && v !== false) e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const k of kids) if (k !== null && k !== undefined) e.append(k);
+  return e;
+}
+function svgUse(id, cls) {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  if (cls) s.setAttribute('class', cls);
+  const u = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  u.setAttribute('href', '#' + id); s.append(u); return s;
+}
+function slice(face) {
+  const s = svgUse('slice');
+  const f = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  f.setAttribute('href', '#' + face); s.append(f); return s;
+}
+function changed(key, value) {
+  const v = JSON.stringify(value);
+  if (sig[key] === v) return false;
+  sig[key] = v; return true;
 }
 
-async function act(body) {
+function toast(text) {
+  const t = $('toast'); t.textContent = text; t.classList.add('on');
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 4500);
+}
+
+async function post(url, body) {
   try {
-    const r = await fetch('/api/action', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+    const r = await fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
     const j = await r.json();
-    if (!j.ok) notice('Not possible right now (is the pedal running?)');
-  } catch (e) { notice('Status page not reachable'); }
+    if (!j.ok) toast('The pedal is not ready yet');
+    return j.ok;
+  } catch (e) { toast('Status page not reachable'); return false; }
+}
+const pedal = (msg) => post('/api/pedal', msg);
+const sysAct = (a) => post('/api/action', {action: a});
+
+/* ---------------------------------------------------------------- dialogs */
+function openDialog(...content) {
+  $('dialog').replaceChildren(...content);
+  $('scrim').classList.add('on');
+}
+function closeDialog() { $('scrim').classList.remove('on'); $('dialog').replaceChildren(); }
+$('scrim').addEventListener('click', (e) => { if (e.target === $('scrim')) closeDialog(); });
+
+function confirmBox(title, text, okLabel, onOk, danger) {
+  openDialog(el('h3', {text: title}), el('p', {class: 'hint', text}),
+    el('div', {class: 'foot'},
+      el('button', {class: 'ghost', text: 'Cancel', onclick: closeDialog}),
+      el('button', {class: danger ? 'pink' : 'primary', text: okLabel, onclick: () => { closeDialog(); onOk(); }})));
 }
 
-function confirmAct(a) {
-  if (confirm(a === 'poweroff' ? 'Power off this computer?' : 'Restart this computer?')) act({action: a});
+function catRank(cat) {
+  const c = (cat || '').toLowerCase();
+  const i = CAT_ORDER.findIndex(k => c.includes(k));
+  return i < 0 ? 99 : i;
 }
 
-function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+function pluginPicker(mode) {     // mode: 'add' | 'replace'
+  const L = S.pedal.latest, list = (L.plugins && L.plugins.list) || [], st = L.state;
+  const curBlock = st && st.chain ? st.chain.find(b => b.b === st.cur) : null;
+  const groups = {};
+  list.forEach(p => { (groups[p.cat || 'Other'] = groups[p.cat || 'Other'] || []).push(p); });
+  const cats = Object.keys(groups).sort((a, b) => catRank(a) - catRank(b) || a.localeCompare(b));
+  const body = [el('h3', {text: mode === 'add' ? 'Add a block' : `Replace ${curBlock ? curBlock.name : 'block'}`})];
+  if (!list.length) body.push(el('p', {class: 'hint', text: 'No plugins found.'}));
+  cats.forEach(cat => {
+    body.push(el('h2', {text: cat}));
+    body.push(el('div', {class: 'picker'}, ...groups[cat].map(p =>
+      el('button', {class: curBlock && mode === 'replace' && curBlock.i === p.i ? 'cur' : '',
+                    onclick: () => { closeDialog(); pedal(mode === 'add' ? {op: 'add_block', i: p.i} : {op: 'load_plugin', i: p.i}); }},
+         el('span', {text: p.name.replace(/^Melon /, '')}),
+         el('small', {text: p.cost !== undefined && p.cost !== null ? `${(+p.cost).toFixed(1)}%` : ''})))));
+  });
+  body.push(el('p', {class: 'hint', text: mode === 'add'
+    ? 'The new block goes to its place in the chain: gate → pitch → comp → drive → amp → cab → mod → delay → reverb → EQ. The % is its DSP cost on this computer.'
+    : 'The selected block gets the new plugin; the rest of the chain stays.'}));
+  body.push(el('div', {class: 'foot'}, el('button', {class: 'ghost', text: 'Close', onclick: closeDialog})));
+  openDialog(...body);
+}
 
-function render(s) {
-  $('version').textContent = 'v' + s.version;
-  const st = s.storage;
-  $('persist').textContent = st.persistence === 'persistent' ? 'Saved on the stick' : 'Not saved (no persistence)';
-  $('persist').className = 'pill ' + (st.persistence === 'persistent' ? 'ok' : 'warn');
+function saveDialog(preferSlot) {
+  const L = S.pedal.latest, st = L.state, slots = (L.presets && L.presets.slots) || [];
+  let slot = preferSlot ?? (st && st.slot !== null && st.slot !== undefined ? st.slot : slots.findIndex(s => !s));
+  if (slot < 0) slot = 0;
+  let name = '';
+  if (slots[slot]) name = slots[slot].name;
+  else if (st && st.chain && st.chain.length) name = st.chain.map(b => b.name.replace(/^Melon /, '')).slice(-1)[0];
+  name = clean(name);
 
-  // audio
-  const a = s.audio;
+  const input = el('input', {class: 'nameinput', maxlength: NAME_LEN, value: name, spellcheck: 'false', autocomplete: 'off'});
+  input.addEventListener('input', () => { const c = clean(input.value); if (c !== input.value) input.value = c; });
+  const grid = el('div', {class: 'saveslots'});
+  const note = el('p', {class: 'hint'});
+  function drawSlots() {
+    grid.replaceChildren(...slots.map((s, i) => el('button', {class: (i === slot ? 'on ' : '') + (s ? 'used' : ''),
+      onclick: () => { slot = i; drawSlots(); }}, `${bankLabel(i)} ${s ? s.name : '—'}`)));
+    note.textContent = slots[slot] ? `Slot ${bankLabel(slot)} has "${slots[slot].name}": saving replaces it.` : `Saves into the empty slot ${bankLabel(slot)}.`;
+  }
+  drawSlots();
+  const keys = 'QWERTYUIOPASDFGHJKL-ZXCVBNM.!&1234567890'.split('');
+  let upper = true;
+  const kbd = el('div', {class: 'kbd'});
+  function drawKeys() {
+    kbd.replaceChildren(...keys.map(k => el('button', {text: upper ? k : k.toLowerCase(),
+      onclick: () => { if (input.value.length < NAME_LEN) input.value += upper ? k : k.toLowerCase(); }})),
+      el('button', {class: 'wide', text: upper ? 'abc' : 'ABC', onclick: () => { upper = !upper; drawKeys(); }}),
+      el('button', {class: 'wide', text: 'space', onclick: () => { if (input.value.length < NAME_LEN) input.value += ' '; }}),
+      el('button', {class: 'wide', text: '⌫', onclick: () => { input.value = input.value.slice(0, -1); }}),
+      el('button', {class: 'wide', text: 'clear', onclick: () => { input.value = ''; }}));
+  }
+  drawKeys();
+  const doSave = () => {
+    const n = clean(input.value).trim();
+    if (!n) { toast('Give the preset a name'); return; }
+    closeDialog();
+    bank = Math.floor(slot / 6); bankTouched = true;
+    pedal({op: 'save_preset', slot, name: n});
+  };
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') doSave(); if (e.key === 'Escape') closeDialog(); });
+  openDialog(el('h3', {text: 'Save the current sound'}), input, kbd, grid, note,
+    el('div', {class: 'foot'}, el('button', {class: 'ghost', text: 'Cancel', onclick: closeDialog}),
+       el('button', {class: 'pink', text: 'Save', onclick: doSave})));
+  setTimeout(() => input.focus(), 50);
+}
+function clean(s) { return [...(s || '')].filter(c => CHARSET.includes(c)).join('').slice(0, NAME_LEN); }
+function bankLabel(i) { return `${Math.floor(i / 6) + 1}-${String(i % 6 + 1).padStart(2, '0')}`; }
+
+/* ---------------------------------------------------------------- formatting */
+function decimals(c) {
+  const r = Math.abs(c.max - c.min);
+  return c.k === 'int' ? 0 : r >= 100 ? 0 : r >= 10 ? 1 : 2;
+}
+function fmt(c, v) {
+  if (v === null || v === undefined) return ['–', ''];
+  let u = c.u || '';
+  if (c.k === 'enum') { const o = (c.o || []).find(o => Math.abs(o[0] - v) < 1e-6); return [o ? o[1] : String(v), '']; }
+  if (c.k === 'toggle') return [v >= 0.5 ? 'On' : 'Off', ''];
+  if (u === 'Hz' && Math.abs(v) >= 1000) return [(v / 1000).toFixed(Math.abs(v) >= 10000 ? 1 : 2), 'kHz'];
+  if (u === 'ms' && Math.abs(v) >= 1000) return [(v / 1000).toFixed(2), 's'];
+  return [(+v).toFixed(decimals(c)).replace(/^-/, '−'), u];
+}
+const isLog = (c) => c.log && c.min > 0 && c.max > c.min;
+function toPos(c, v) {
+  if (c.max === c.min) return 0;
+  if (isLog(c)) return 1000 * Math.log(v / c.min) / Math.log(c.max / c.min);
+  return 1000 * (v - c.min) / (c.max - c.min);
+}
+function fromPos(c, p) {
+  let v = isLog(c) ? c.min * Math.pow(c.max / c.min, p / 1000) : c.min + (c.max - c.min) * p / 1000;
+  if (c.k === 'int') v = Math.round(v);
+  return Math.min(c.max, Math.max(c.min, v));
+}
+
+/* parameter sends: at most one every 40 ms per control, the last value always goes out */
+const pending = {};
+function sendParam(gen, i, v) {
+  const key = gen + ':' + i;
+  if (pending[key]) { pending[key].v = v; return; }
+  pending[key] = {v};
+  pedal({op: 'set', gen, i, v});
+  setTimeout(() => {
+    const p = pending[key]; delete pending[key];
+    if (p.v !== v) sendParam(gen, i, p.v);
+  }, 40);
+}
+
+/* ---------------------------------------------------------------- drawing */
+function drawHeader(st, dsp) {
+  const by = !!(st && st.bypass);
+  $('bypassBtn').classList.toggle('on', by);
+  $('bypassBtn').textContent = by ? 'BYPASSED' : 'Bypass';
+  $('headFace').setAttribute('href', by ? '#face-sleep' : '#face-open');
+  const load = dsp ? (dsp.load ?? dsp.predicted) : null;
+  $('dspText').textContent = load !== null && load !== undefined ? `DSP ${Math.round(load)}%` + (dsp.limit ? ` of ${Math.round(dsp.limit)}` : '') : 'DSP –';
+  const f = $('dspFill');
+  f.style.width = Math.min(100, load || 0) + '%';
+  f.className = 'fill' + ((load || 0) > 90 ? ' over' : (load || 0) > 75 ? ' hot' : '');
+}
+
+function drawCurrent(st, presets) {
+  const slots = (presets && presets.slots) || [];
+  const has = st.slot !== null && st.slot !== undefined && slots[st.slot];
+  if (!changed('current', [has ? st.slot : null, has ? slots[st.slot].name : null, st.edited, (st.chain || []).length])) return;
+  const b = $('curBadge');
+  b.textContent = has ? bankLabel(st.slot) : 'LIVE';
+  b.className = 'badge' + (has ? '' : ' live');
+  $('curName').replaceChildren(document.createTextNode(has ? slots[st.slot].name : 'Live sound'),
+    st.edited ? el('span', {class: 'chip-edited', text: 'EDITED'}) : '');
+  $('curSub').textContent = `${(st.chain || []).length} block${(st.chain || []).length === 1 ? '' : 's'} in the chain` +
+    (has ? '' : ' · not saved in a preset');
+}
+
+function drawPresets(st, presets) {
+  const slots = (presets && presets.slots) || [];
+  if (!bankTouched && st.slot !== null && st.slot !== undefined) bank = Math.floor(st.slot / 6);
+  if (changed('banks', [bank])) {
+    const head = $('banks').firstElementChild;
+    $('banks').replaceChildren(head, ...[0, 1, 2, 3].map(n =>
+      el('button', {class: n === bank ? 'on' : '', text: `Bank ${n + 1}`, onclick: () => { bank = n; bankTouched = true; render(); }})));
+  }
+  const view = slots.slice(bank * 6, bank * 6 + 6).map(s => s ? s.name : null);
+  if (changed('slots', [bank, view, st.slot])) {
+    $('slots').replaceChildren(...[0, 1, 2, 3, 4, 5].map(k => {
+      const i = bank * 6 + k, s = slots[i];
+      if (!s) return el('button', {class: 'slot empty', onclick: () => saveDialog(i)},
+        el('span', {class: 'n', text: bankLabel(i)}), el('span', {class: 't', text: '+ Save here'}));
+      return el('button', {class: 'slot' + (i === st.slot ? ' on' : ''), title: s.plugin_name || '',
+                           onclick: () => { bankTouched = false; pedal({op: 'load_preset', slot: i}); }},
+        el('span', {class: 'n', text: bankLabel(i)}), el('span', {class: 't', text: s.name}));
+    }));
+  }
+}
+
+function drawChain(st) {
+  const chain = st.chain || [];
+  if (!changed('chain', [chain.map(b => [b.b, b.name, b.on, b.cat, b.cost]), st.cur])) return;
+  const kids = [el('span', {class: 'jack', text: 'IN'})];
+  chain.forEach(b => {
+    kids.push(el('span', {class: 'wire'}));
+    const pwr = el('button', {class: 'pwr' + (b.on ? ' lit' : ''), title: b.on ? 'Turn off' : 'Turn on', 'aria-label': 'on/off',
+      onclick: (e) => { e.stopPropagation(); pedal({op: 'block_on', b: b.b}); }}, svgUse('power'));
+    kids.push(el('button', {class: 'block' + (b.on ? '' : ' off') + (b.b === st.cur ? ' sel' : ''),
+                            onclick: () => pedal({op: 'select_block', b: b.b})},
+      el('span', {class: 'cat', text: b.cat || ''}),
+      el('span', {class: 'nm', text: b.name.replace(/^Melon /, '')}),
+      el('span', {class: 'cost', text: b.cost !== undefined ? `${(+b.cost).toFixed(1)}% DSP` : ''}), pwr));
+  });
+  kids.push(el('span', {class: 'wire'}));
+  kids.push(el('button', {class: 'addblock', title: 'Add a block', onclick: () => pluginPicker('add')}, '+'));
+  kids.push(el('span', {class: 'wire'}));
+  kids.push(el('span', {class: 'jack', text: 'OUT'}));
+  $('chain').replaceChildren(...kids);
+}
+
+function drawBlock(st, plugin) {
+  const panel = $('blockPanel');
+  const chain = st.chain || [];
+  const blk = chain.find(b => b.b === st.cur);
+  if (!blk) {
+    if (changed('block', ['empty', chain.length])) {
+      panel.replaceChildren(el('div', {class: 'empty-state'}, slice('face-open'),
+        el('div', {},
+          el('div', {class: 'big', text: chain.length ? 'Tap a block to edit it' : 'The chain is empty: you hear the dry guitar'}),
+          el('p', {class: 'hint', text: 'Add a drive, an amp (Melon NAM), a cab, a delay… Then save it as a preset.'}),
+          el('button', {class: 'primary', text: '+ Add a block', onclick: () => pluginPicker('add')}))));
+    }
+    return;
+  }
+  const controls = (plugin && plugin.gen === st.gen && plugin.controls) || [];
+  const values = st.values || [];
+  const pos = chain.indexOf(blk);
+  if (changed('block', ['blk', st.gen, blk.b, blk.name, blk.on, pos, chain.length, controls.length])) {
+    const head = el('div', {class: 'bphead'},
+      el('div', {}, el('div', {class: 'cat', text: blk.cat || ''}), el('div', {class: 'title', text: blk.name})),
+      el('span', {class: 'grow'}),
+      el('div', {class: 'tools'},
+        el('button', {class: blk.on ? 'primary' : '', text: blk.on ? 'On' : 'Off', onclick: () => pedal({op: 'block_on', b: blk.b})}),
+        el('button', {text: '◀ Move', disabled: pos === 0, onclick: () => pedal({op: 'move_block', b: blk.b, to: blk.b - 1})}),
+        el('button', {text: 'Move ▶', disabled: pos === chain.length - 1, onclick: () => pedal({op: 'move_block', b: blk.b, to: blk.b + 1})}),
+        el('button', {text: 'Replace…', onclick: () => pluginPicker('replace')}),
+        el('button', {class: 'danger', text: 'Remove', onclick: () => confirmBox('Remove this block?',
+          `${blk.name} leaves the chain. Save the preset afterwards to keep the change.`, 'Remove',
+          () => pedal({op: 'remove_block', b: blk.b}), true)})));
+    const grid = el('div', {class: 'params'});
+    controls.forEach((c, i) => grid.append(paramCard(c, i, st.gen)));
+    if (!controls.length) grid.append(el('p', {class: 'hint', text: 'Loading the parameters…'}));
+    panel.replaceChildren(head, grid);
+  }
+  // values only: no rebuild, so a slider being dragged is never replaced under the finger
+  controls.forEach((c, i) => updateParam(c, i, values[i], (st.files || [])[i]));
+}
+
+function paramCard(c, i, gen) {
+  const val = el('span', {class: 'val'});
+  const card = el('div', {class: 'param', 'data-i': i}, el('div', {class: 'top'}, el('span', {class: 'lbl', text: c.l}), val));
+  card._val = val;
+  if (c.lib) {
+    card.append(el('p', {class: 'hint', text: c.lib === 'NAM' ? 'Model: choose it with the phone app or the NexFoot.' : 'IR: choose it with the phone app or the NexFoot.'}));
+  } else if (c.k === 'toggle') {
+    val.style.display = 'none';
+    const b = el('button', {style: 'width:100%;margin-top:8px', onclick: () => sendParam(gen, i, card._v >= 0.5 ? 0 : 1)});
+    card._toggle = b; card.append(b);
+  } else if (c.k === 'enum' && (c.o || []).length <= 5) {
+    const seg = el('div', {class: 'seg'}, ...(c.o || []).map(o => el('button', {'data-v': o[0], text: o[1], onclick: () => sendParam(gen, i, o[0])})));
+    card._seg = seg; card.append(seg);
+  } else if (c.k === 'enum') {
+    const s = el('select', {onchange: () => sendParam(gen, i, +s.value)}, ...(c.o || []).map(o => el('option', {value: o[0], text: o[1]})));
+    card._sel = s; card.append(s);
+  } else {
+    const r = el('input', {type: 'range', min: 0, max: 1000, step: c.k === 'int' ? Math.max(1, 1000 / Math.max(1, c.max - c.min)) : 1});
+    const key = gen + ':' + i;
+    r.addEventListener('pointerdown', () => dragging.add(key));
+    const end = () => setTimeout(() => dragging.delete(key), 300);
+    r.addEventListener('pointerup', end); r.addEventListener('pointercancel', end); r.addEventListener('change', end);
+    r.addEventListener('input', () => {
+      const v = fromPos(c, +r.value);
+      card._v = v; showVal(card, c, v); r.style.setProperty('--p', (r.value / 10) + '%');
+      sendParam(gen, i, v);
+    });
+    r.addEventListener('dblclick', () => { if (c.d !== undefined) { sendParam(gen, i, c.d); } });
+    card._range = r; card._key = key; card.append(r);
+  }
+  return card;
+}
+function showVal(card, c, v) {
+  const [n, u] = fmt(c, v);
+  card._val.replaceChildren(document.createTextNode(n), u ? el('small', {text: u}) : '');
+}
+function updateParam(c, i, v, file) {
+  const card = document.querySelector(`#blockPanel .param[data-i="${i}"]`);
+  if (!card) return;
+  if (c.lib) { card._val.textContent = file ? file.split('/').pop().replace(/\.(nam|wav)$/i, '') : 'none'; return; }
+  if (card._range && dragging.has(card._key)) return;
+  if (card._v === v && card._drawn) return;
+  card._v = v; card._drawn = true;
+  showVal(card, c, v);
+  if (card._range) { const p = Math.round(toPos(c, v)); card._range.value = p; card._range.style.setProperty('--p', (p / 10) + '%'); }
+  if (card._toggle) { card._toggle.textContent = v >= 0.5 ? 'On' : 'Off'; card._toggle.className = v >= 0.5 ? 'primary' : ''; }
+  if (card._seg) [...card._seg.children].forEach(b => b.classList.toggle('on', Math.abs(+b.dataset.v - v) < 1e-6));
+  if (card._sel) card._sel.value = String(v);
+}
+
+function drawSystem(s) {
+  const a = s.audio, u = s.units || {}, c = s.cpu, st = s.storage, b = s.bench;
+  $('version').textContent = 'Melon StudioFX v' + s.version;
   $('card').textContent = a.info || 'Starting…';
   $('buffer').textContent = a.period ? `${a.period} × ${a.nperiods} at ${a.rate} Hz (${a.buffer_ms} ms)` : '…';
-  const u = s.units || {};
   const bad = ['melon-jack', 'melon-modhost', 'melon-pedald'].filter(k => u[k] && u[k] !== 'active');
   $('units').textContent = u['melon-bench'] === 'active' ? 'benchmark running' : (bad.length ? bad.join(', ') + ' not running' : 'all running');
   $('units').className = bad.length && u['melon-bench'] !== 'active' ? 'warn' : 'ok';
-
-  // computer
-  const c = s.cpu;
+  const d = (s.pedal.latest.state || {}).dsp || {};
+  $('load').textContent = d.load !== undefined && d.load !== null ? `${Math.round(d.load)}% / ${Math.round(d.peak || 0)}%` : (d.predicted !== undefined ? `${Math.round(d.predicted)}% predicted` : '–');
+  $('xruns').textContent = d.xruns ?? '–';
   $('cpu').textContent = `${c.model} (${c.threads} threads)`;
-  $('kernel').textContent = c.kernel + (c.rt ? ' · real-time' : '');
-  $('kernel').className = c.rt ? 'ok' : 'warn';
+  $('kernel').textContent = c.kernel + (c.rt ? ' · real-time' : ''); $('kernel').className = c.rt ? 'ok' : 'warn';
   $('cores').textContent = c.audio_cpus ? `${c.audio_cpus} / ${c.ctrl_cpus}` : 'not pinned';
   $('storage').textContent = st.total_mb ? `${(st.free_mb / 1024).toFixed(1)} GB free of ${(st.total_mb / 1024).toFixed(1)} GB` : '…';
+  $('persist').textContent = st.persistence === 'persistent' ? 'yes' : 'no (presets are lost at power off)';
+  $('persist').className = st.persistence === 'persistent' ? 'ok' : 'warn';
   $('media').textContent = `${st.nam} / ${st.ir}`;
-
-  // benchmark
-  const b = s.bench;
   $('bench').textContent = u['melon-bench'] === 'active' ? 'measuring…' :
     (b.done ? `${b.plugins} plugins, ${b.when}${b.buffer ? ' (buffer ' + b.buffer + ')' : ''}` : 'not measured yet');
   $('bench').className = b.done ? 'ok' : 'warn';
   $('benchlog').textContent = (b.log || []).join('\n');
+}
 
-  // pedal
-  const p = s.pedal, L = p.latest || {};
-  const state = L.state, presets = L.presets;
-  if (!p.connected || !state) {
-    $('preset').textContent = u['melon-bench'] === 'active' ? 'Benchmark running…' : 'Waiting for the pedal…';
-    $('pedalhint').textContent = 'melon-pedald starts after JACK and mod-host.';
-    $('chain').replaceChildren(); $('dsp').textContent = 'DSP –';
-  } else {
-    let name = 'Live sound';
-    if (state.slot !== null && state.slot !== undefined && presets && presets.slots[state.slot]) {
-      name = `${state.slot + 1} · ${presets.slots[state.slot].name}`;
-    }
-    $('preset').textContent = name + (state.edited ? '  (edited)' : '');
-    $('pedalhint').textContent = (p.errors || []).map(e => e.msg).join(' · ');
-    $('bypass').className = state.bypass ? 'on' : '';
-    $('bypass').textContent = state.bypass ? 'BYPASSED' : 'Bypass';
-
-    const chain = $('chain'); chain.replaceChildren();
-    (state.chain || []).forEach(blk => {
-      const btn = el('button', 'chip' + (blk.on ? '' : ' off') + (blk.b === state.cur ? ' sel' : ''));
-      btn.append(el('span', 'cat', (blk.cat || '').toUpperCase()), el('span', '', blk.name));
-      btn.title = 'Click: on/off';
-      btn.onclick = () => act({action: 'block', b: blk.b});
-      chain.append(btn);
-    });
-    if (!(state.chain || []).length) chain.append(el('span', 'hint', 'Empty chain (dry signal). Build chains with the phone app or the NexFoot.'));
-
-    const d = state.dsp || {};
-    const load = d.load ?? d.predicted;
-    $('dsp').textContent = 'DSP ' + (load !== undefined && load !== null ? Math.round(load) + '%' : '–');
-    $('load').textContent = (d.load !== undefined && d.load !== null) ? `${Math.round(d.load)}% / ${Math.round(d.peak || 0)}%` : `${Math.round(d.predicted || 0)}% predicted`;
-    $('loadbar').style.width = Math.min(100, load || 0) + '%';
-    $('loadbar').style.background = (load || 0) > 75 ? 'var(--amber)' : 'var(--lime)';
-    $('xruns').textContent = d.xruns ?? '–';
+function render() {
+  const s = S; if (!s) return;
+  const p = s.pedal, L = p.latest || {}, st = L.state;
+  drawSystem(s);
+  const benching = (s.units || {})['melon-bench'] === 'active';
+  const ready = p.connected && st;
+  $('waiting').classList.toggle('on', !ready && !document.querySelector('#view-system.on'));
+  if (!ready) {
+    $('waitMsg').textContent = benching ? 'Measuring the plugins on this computer…' : 'Waking up the melon…';
+    $('waitSub').textContent = benching ? 'About 2–3 minutes, once per computer. No sound meanwhile.' : 'JACK, mod-host and melon-pedald are starting.';
+    drawHeader(null, null);
+    return;
   }
-
-  if (presets && JSON.stringify(presets.slots) !== JSON.stringify(last && last.slots)) {
-    const grid = $('presets'); grid.replaceChildren();
-    presets.slots.forEach((sl, i) => {
-      const btn = el('button', sl ? '' : 'empty', `${i + 1} ${sl ? sl.name : '—'}`);
-      btn.disabled = !sl;
-      btn.onclick = () => act({action: 'preset', slot: i});
-      grid.append(btn);
-    });
-    last = presets;
-  }
-  if (presets && state) {
-    [...$('presets').children].forEach((btn, i) => btn.classList.toggle('on', i === state.slot));
-  }
+  drawHeader(st, st.dsp);
+  drawCurrent(st, L.presets);
+  drawPresets(st, L.presets);
+  drawChain(st);
+  drawBlock(st, L.plugin);
+  (p.errors || []).forEach(e => { if (e.id > seenError) { seenError = e.id; toast(e.msg); } });
 }
 
 async function poll() {
   try {
     const r = await fetch('/api/status');
-    render(await r.json());
+    S = await r.json();
+    render();
   } catch (e) { /* server restarting */ }
-  setTimeout(poll, 1000);
+  setTimeout(poll, 400);
 }
+
+/* ---------------------------------------------------------------- static wiring */
+document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'view-' + b.dataset.view));
+  render();
+}));
+$('bypassBtn').addEventListener('click', () => pedal({op: 'bypass'}));
+$('saveBtn').addEventListener('click', () => saveDialog());
+document.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => {
+  const a = b.dataset.act;
+  if (a === 'poweroff') confirmBox('Power off?', 'The computer shuts down. Presets are already saved on the stick.', 'Power off', () => sysAct(a), true);
+  else if (a === 'reboot') confirmBox('Restart?', 'The computer restarts and comes back into Melon StudioFX.', 'Restart', () => sysAct(a));
+  else sysAct(a);
+}));
+document.addEventListener('keydown', (e) => {
+  if ($('scrim').classList.contains('on') || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') {
+    if (e.key === 'Escape') closeDialog();
+    return;
+  }
+  const st = S && S.pedal.latest.state;
+  if (!st) return;
+  if (e.key === ' ') { e.preventDefault(); pedal({op: 'bypass'}); }
+  else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    const chain = st.chain || []; if (!chain.length) return;
+    let k = chain.findIndex(b => b.b === st.cur) + (e.key === 'ArrowLeft' ? -1 : 1);
+    k = Math.max(0, Math.min(chain.length - 1, k));
+    pedal({op: 'select_block', b: chain[k].b});
+  } else if (/^[1-6]$/.test(e.key)) {
+    const i = bank * 6 + (+e.key - 1), slots = (S.pedal.latest.presets || {}).slots || [];
+    if (slots[i]) pedal({op: 'load_preset', slot: i});
+  }
+});
 poll();
 </script>
 </body>

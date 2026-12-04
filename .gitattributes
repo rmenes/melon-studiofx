@@ -1,0 +1,7 @@
+# Everything here runs on Linux (live-build, chroot hooks, systemd, shell scripts): keep Linux line endings,
+# also in a Windows checkout
+* text=auto eol=lf
+*.png binary
+*.ttf binary
+*.img binary
+*.iso binary

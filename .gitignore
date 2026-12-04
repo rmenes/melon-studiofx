@@ -2,3 +2,5 @@ work/
 out/
 components/src/
 components/out/
+__pycache__/
+*.pyc

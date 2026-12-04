@@ -43,6 +43,13 @@ for u in melon-jack melon-modhost melon-pedald; do
 done
 cp "$SYS/melon-pedal.target" "$ROOT/etc/systemd/system/"
 
+# GUI fonts (Melon branding): served by the status page and installed for the whole system
+if compgen -G "$COMP/fonts/*.ttf" >/dev/null; then
+    install -d "$ROOT/usr/local/lib/melon-studiofx/status/fonts" "$ROOT/usr/share/fonts/truetype/melon"
+    cp "$COMP"/fonts/* "$ROOT/usr/local/lib/melon-studiofx/status/fonts/"
+    cp "$COMP"/fonts/*.ttf "$ROOT/usr/share/fonts/truetype/melon/"
+fi
+
 install -d "$ROOT/usr/share/doc/melon-studiofx"
 cp "$COMP/manifest.txt" "$ROOT/usr/share/doc/melon-studiofx/components.txt"
 echo "staged Melon components into $ROOT"

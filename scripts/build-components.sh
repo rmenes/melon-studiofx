@@ -19,7 +19,7 @@ echo "== Build tools"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends \
-    git ca-certificates build-essential pkg-config cmake ninja-build python3 file \
+    git ca-certificates curl build-essential pkg-config cmake ninja-build python3 file \
     libjack-jackd2-dev liblilv-dev lv2-dev libreadline-dev libfftw3-dev \
     libasound2-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev \
     libxrandr-dev libxrender-dev libfreetype-dev libfontconfig-dev libgl-dev libcurl4-openssl-dev
@@ -65,6 +65,15 @@ for d in melon-pedald system tools; do
     cp -R "$SRC/melon_pedal/software/$d" "$OUT/melon_pedal/software/"
 done
 rm -rf "$OUT/melon_pedal/software/tools/dsp_estimate"   # desktop-only C++ harness
+
+echo "== fonts for the GUI (Melon branding: Fredoka + Barlow Semi Condensed, SIL OFL)"
+mkdir -p "$OUT/fonts"
+GF=https://raw.githubusercontent.com/google/fonts/main/ofl
+font() { curl -fsSL --retry 3 "$1" -o "$OUT/fonts/$2" || { rm -f "$OUT/fonts/$2"; echo "   could not download $2 (DejaVu is used instead)"; }; }
+font "$GF/fredoka/Fredoka%5Bwdth%2Cwght%5D.ttf" Fredoka-Variable.ttf
+font "$GF/fredoka/OFL.txt" OFL-Fredoka.txt
+for w in Medium SemiBold Bold; do font "$GF/barlowsemicondensed/BarlowSemiCondensed-$w.ttf" "BarlowSemiCondensed-$w.ttf"; done
+font "$GF/barlowsemicondensed/OFL.txt" OFL-Barlow.txt
 
 {
     echo "Melon StudioFX $(cat "$HERE/VERSION") components, built $(date -u +%Y-%m-%dT%H:%MZ)"

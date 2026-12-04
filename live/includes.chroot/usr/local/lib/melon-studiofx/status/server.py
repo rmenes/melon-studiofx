@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Melon StudioFX status page (v0.1): http://127.0.0.1:8080, shown full screen by the kiosk.
 
-Shows the audio interface, the pedal (preset, chain, DSP load), the computer and the benchmark,
-and offers a few actions: load a preset, bypass, block on/off, re-run the benchmark, restart audio, power off.
+Play page: presets (load / save), the chain (add, replace, move, remove, on/off), the selected block's
+parameters, bypass. System page: audio interface, computer, benchmark, power.
 
 It talks to melon-pedald through the same remote API as the phone app (127.0.0.1:5601, one JSON
 object per line; protocol at the top of melon_pedald/remote.py). Standard library only.
@@ -21,6 +21,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PEDAL_ADDR = ("127.0.0.1", 5601)
 LISTEN = ("127.0.0.1", int(os.environ.get("MELON_STATUS_PORT", "8080")))
 UNITS = ["melon-jack", "melon-modhost", "melon-pedald", "melon-bench"]
+STATIC = {"/branding/": os.path.join(HERE, "branding"), "/fonts/": os.path.join(HERE, "fonts")}
+CTYPES = {".svg": "image/svg+xml", ".png": "image/png", ".ttf": "font/ttf", ".woff2": "font/woff2",
+          ".txt": "text/plain; charset=utf-8"}
+# remote API ops the page may send as they are (see melon_pedald/remote.py)
+PEDAL_OPS = {"set", "bypass", "load_plugin", "add_block", "remove_block", "move_block", "block_on",
+             "select_block", "load_preset", "save_preset", "get"}
 
 
 def read_kv(path):
@@ -53,6 +59,7 @@ class PedalLink:
         self.sock = None
         self.latest = {}
         self.errors = []
+        self.error_id = 0
         threading.Thread(target=self._run, daemon=True).start()
 
     def _run(self):
@@ -85,11 +92,24 @@ class PedalLink:
         except ValueError:
             return
         ev = msg.get("ev")
-        if not ev or ev == "param":
+        if not ev:
             return
         with self.lock:
+            st = self.latest.get("state")
             if ev == "error":
-                self.errors = (self.errors + [{"t": time.time(), "msg": msg.get("msg", "")}])[-5:]
+                self.error_id += 1
+                self.errors = (self.errors + [{"id": self.error_id, "t": time.time(),
+                                               "msg": msg.get("msg", "")}])[-5:]
+            elif ev == "param":
+                # a knob, MIDI or the phone moved a parameter of the selected block: keep the page in step
+                if st and st.get("gen") == msg.get("gen"):
+                    vals = st.get("values") or []
+                    i = msg.get("i")
+                    if isinstance(i, int) and 0 <= i < len(vals):
+                        vals[i] = msg.get("v")
+            elif ev == "bypass":
+                if st:
+                    st["bypass"] = bool(msg.get("on"))
             else:
                 self.latest[ev] = msg
 
@@ -106,7 +126,7 @@ class PedalLink:
 
     def snapshot(self):
         with self.lock:
-            return {"connected": self.sock is not None, "latest": dict(self.latest),
+            return {"connected": self.sock is not None, "latest": json.loads(json.dumps(self.latest)),
                     "errors": [e for e in self.errors if time.time() - e["t"] < 20]}
 
 
@@ -199,6 +219,16 @@ def sudo_systemctl(*args):
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+def pedal_op(link, req):
+    """Forwards one remote-API message from the page to melon-pedald (whitelisted ops only)."""
+    if not isinstance(req, dict) or req.get("op") not in PEDAL_OPS:
+        return False
+    if req["op"] == "save_preset":
+        req = {"op": "save_preset", "slot": int(req["slot"]), "name": str(req.get("name", ""))[:32]}
+    print("pedal:", json.dumps(req), flush=True)
+    return link.send(req)
+
+
 def action(link, req):
     a = req.get("action")
     if a == "preset":
@@ -241,16 +271,36 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(200, f.read(), "text/html; charset=utf-8")
         elif self.path == "/api/status":
             self._send(200, json.dumps(status(self.link)).encode(), "application/json")
+        elif self._static():
+            pass
         else:
             self._send(404, b"not found", "text/plain")
 
+    def _static(self):
+        for prefix, folder in STATIC.items():
+            if self.path.startswith(prefix):
+                name = os.path.basename(self.path[len(prefix):].split("?", 1)[0])   # no sub-folders, no ".."
+                path = os.path.join(folder, name)
+                if name and os.path.isfile(path):
+                    with open(path, "rb") as f:
+                        body = f.read()
+                    ctype = CTYPES.get(os.path.splitext(name)[1].lower(), "application/octet-stream")
+                    self.send_response(200)
+                    self.send_header("Content-Type", ctype)
+                    self.send_header("Cache-Control", "max-age=86400")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return True
+        return False
+
     def do_POST(self):
-        if self.path != "/api/action":
+        if self.path not in ("/api/action", "/api/pedal"):
             return self._send(404, b"not found", "text/plain")
         try:
             n = int(self.headers.get("Content-Length", "0"))
             req = json.loads(self.rfile.read(n) or b"{}")
-            ok = action(self.link, req)
+            ok = pedal_op(self.link, req) if self.path == "/api/pedal" else action(self.link, req)
         except (ValueError, KeyError, TypeError):
             ok = False
         self._send(200, json.dumps({"ok": bool(ok)}).encode(), "application/json")
