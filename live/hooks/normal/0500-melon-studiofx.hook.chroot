@@ -7,6 +7,17 @@ echo "== Melon StudioFX setup"
 # group for the NAM / IR media folders (the live user "melon" joins it via user-default-groups)
 getent group melon-media >/dev/null || groupadd --system melon-media
 
+# the user "melon" (uid 1000, no password) exists in the image itself, so the services and the autologin
+# never depend on live-config creating it at boot. /home/melon is re-created by data-setup when the
+# persistent /home (melon-data) hides the one made here.
+if ! getent passwd melon >/dev/null; then
+    useradd --create-home --uid 1000 --shell /bin/bash --comment Melon melon
+fi
+passwd -d melon
+for g in audio video render input plugdev netdev bluetooth melon-media sudo; do
+    getent group "$g" >/dev/null && usermod -aG "$g" melon
+done
+
 # NAM / IR import from a USB stick (put_NAM_here / put_IR_here folders): the pedal's own installer.
 # udevadm can't reach udev inside the chroot, so its last step fails here; the rules are still installed.
 bash /opt/melon/system/setup-usb-import.sh || true

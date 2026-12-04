@@ -5,6 +5,11 @@
 live-boot
 live-config
 live-config-systemd
+# live-config's helpers (not pulled in: the build uses --apt-recommends false)
+user-setup
+locales
+keyboard-configuration
+console-setup
 systemd-sysv
 systemd-timesyncd
 sudo

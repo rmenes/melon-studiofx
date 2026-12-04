@@ -20,6 +20,13 @@ else
     echo "no melon-data partition: /data is in RAM (settings are lost at shutdown)"
 fi
 
+# home of the melon user: the persistent /home on melon-data starts empty
+if [ "$OWNER" = melon ] && [ ! -d /home/melon ]; then
+    cp -a /etc/skel /home/melon
+    chown -R melon:melon /home/melon
+    chmod 750 /home/melon
+fi
+
 install -d -o "$OWNER" -g "$GROUP" -m 2775 "$DATA" "$DATA/media" "$DATA/media/NAM" "$DATA/media/IR" \
     "$DATA/config" "$DATA/config/audio.d" "$DATA/logs"
 
