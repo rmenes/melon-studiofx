@@ -1,0 +1,13 @@
+[Unit]
+Description=Melon StudioFX: first benchmark on this stick (only if there is no cost table yet)
+After=melon-pedald.service melon-studiofx-data.service
+ConditionPathIsMountPoint=/data
+ConditionPathExists=!/data/plugin_costs.json
+
+[Service]
+Type=oneshot
+# give the pedal time to settle after boot, then hand over to the benchmark
+ExecStart=/bin/sh -c 'sleep 20; systemctl start --no-block melon-bench.service'
+
+[Install]
+WantedBy=multi-user.target

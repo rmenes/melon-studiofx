@@ -1,0 +1,20 @@
+# Melon StudioFX settings (on the USB stick: /data/config/melon-pedal, also /etc/default/melon-pedal).
+# After a change: sudo systemctl restart melon-pedal.target   (or "Restart audio" on the status page)
+
+# Audio interface: "auto" = any class-compliant USB interface (the one plugged in last); without one,
+# the laptop's own sound card. Or a fixed card, e.g. hw:USB. See the cards: /usr/local/lib/melon-pedal/melon-audio list
+JACK_DEVICE=auto
+# Order of preference when several are plugged in (card ids from "melon-audio list"), e.g. USB,Sono
+AUDIO_PREFER=
+# JACK buffer. 128 x 3 at 48 kHz = 8 ms of output buffer. Try 64 on a fast laptop, 256 if you hear clicks.
+# Per-interface values: /data/config/audio.d/<card id>.conf (PERIOD, NPERIODS, RATE, CAPTURE, PLAYBACK)
+JACK_RATE=48000
+JACK_PERIOD=128
+JACK_NPERIODS=3
+JACK_EXTRA=
+
+# mod-host command port
+MODHOST_PORT=5555
+
+# Extra options for the controller, e.g. "--midi-port 'Chocolate:0'" for another MIDI footswitch
+PEDALD_ARGS=

@@ -1,0 +1,13 @@
+[Unit]
+Description=Melon StudioFX: status page (http://127.0.0.1:8080)
+After=melon-studiofx-data.service network.target
+
+[Service]
+User=melon
+SupplementaryGroups=audio melon-media
+ExecStart=/usr/bin/python3 /usr/local/lib/melon-studiofx/status/server.py
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,88 @@
+# Melon StudioFX
+
+A live USB Linux system that turns **any x86-64 laptop** (or a Steam Deck) into a Melon multi-FX:
+plug the stick and a class-compliant USB audio interface in, boot, play.
+
+It runs the same software as the [Melon Pedal](https://github.com/rmenes/melon_pedal) — JACK, mod-host,
+`melon-pedald` and the [Melon Plugins](https://github.com/rmenes/melon_plugins) — on Debian 13 with a
+real-time kernel.
+
+> **v0.1 status:** bootable base. It boots into a full-screen status page (audio interface, preset, chain,
+> DSP load, benchmark). Chains are built with the Livtra NexFoot or the phone app, as on the pedal.
+> The touch GUI with parallel paths (see `docs/concept.md`) comes next.
+
+## What's in the image
+
+| Part | What it does |
+|---|---|
+| Debian 13 "trixie", `linux-image-rt-amd64` | PREEMPT_RT kernel, firmware for most laptops' Wi-Fi, sound and graphics |
+| `melon-audio` (from melon_pedal) | picks the audio interface: the USB one plugged in last, else the laptop's own sound card |
+| JACK → mod-host → melon-pedald | the pedal's three services, unchanged, as user `melon` |
+| Melon Plugins (LV2) | every plugin, built for generic x86-64 so they run on old CPUs too |
+| `melon-cpu-affinity` | pins JACK and mod-host to the upper half of the CPU cores, the rest to the lower half |
+| melon-data partition | `/data` (NAM models, IRs, settings, benchmark), `/home` and Bluetooth pairings survive reboots |
+| First-boot benchmark | measures every plugin on *this* computer → `/data/plugin_costs.json` (the pedal's DSP limit) |
+| Status page + kiosk | `cage` + Chromium full screen on http://127.0.0.1:8080 |
+| USB import | a FAT32/exFAT stick with `put_NAM_here` / `put_IR_here` folders is copied to `/data/media` |
+
+## Use it
+
+1. Download `melon-studiofx-<version>-amd64.img.xz` from the [Releases](../../releases) page
+   (or the latest build: Actions → Build → Artifacts).
+2. Flash it to a USB stick (8 GB or more) with [balenaEtcher](https://etcher.balena.io/), or Rufus in
+   **DD image** mode. Everything on the stick is erased.
+3. Plug the stick and your audio interface into the laptop, boot from USB (F12 / F9 / Esc boot menu;
+   Steam Deck: hold Volume Down and press Power).
+4. The first boot grows the `melon-data` partition to fill the stick and runs the benchmark once
+   (2–3 minutes, no sound meanwhile).
+
+Secure Boot: Debian's signed boot chain is used, so it usually boots with Secure Boot on. If a laptop refuses,
+switch Secure Boot off in its firmware settings.
+
+### Settings
+
+`/data/config/melon-pedal` (on the stick; `/etc/default/melon-pedal` points to it): audio interface, buffer
+(`JACK_PERIOD=128`, `JACK_NPERIODS=3` by default), MIDI footswitch options (`PEDALD_ARGS`). Per-interface
+buffer and ports: `/data/config/audio.d/<card id>.conf`. After a change: **Restart audio** on the status page.
+
+Text console: Ctrl+Alt+F1 (user `melon`, no password; `sudo` works). Back to the status page: Ctrl+Alt+F7.
+
+| What | Command |
+|---|---|
+| Which interface is used | `/usr/local/lib/melon-pedal/melon-audio list` |
+| Pedal logs | `journalctl -u melon-pedald -f` |
+| JACK / mod-host, xruns | `journalctl -u melon-jack -u melon-modhost -f` |
+| First-boot steps (partition, settings) | `journalctl -u melon-studiofx-data` |
+| Re-run the benchmark | `sudo systemctl start melon-bench` |
+| Pin audio to other cores | kernel option `melon.audiocpus=2,3 melon.ctrlcpus=0,1` |
+| Laptop with GPU trouble in the kiosk | `MELON_KIOSK_FLAGS="--disable-gpu"` in `/data/config/kiosk.env` |
+
+## Build it
+
+GitHub Actions builds the image on every push to `main` (`.github/workflows/build.yml`): first the components
+(mod-host, Melon Plugins, the pedal software) in a Debian 13 container, then the live image with live-build.
+Publishing a release attaches the `.img.xz`, the `.iso` and checksums. A manual run can pin
+`melon_pedal` / `melon_plugins` to a branch, tag or commit.
+
+Locally, on Debian 13 as root (a VM or a privileged container):
+
+```bash
+sudo apt install live-build debootstrap xorriso squashfs-tools mtools dosfstools e2fsprogs fdisk \
+    grub-efi-amd64-bin grub-pc-bin syslinux syslinux-common isolinux
+sudo ./build.sh                 # components + image  ->  out/
+```
+
+| Path | Contents |
+|---|---|
+| `build.sh` | the whole build: components, `lb config`, `lb build`, `.img` |
+| `scripts/build-components.sh` | builds mod-host and the Melon Plugins, copies the pedal software → `components/out` |
+| `scripts/stage-melon.sh` | puts the components into the image and adapts the pedal's systemd units |
+| `scripts/make-image.sh` | ISO → `.img` with the `melon-data` persistence partition |
+| `live/` | live-build config: package list, chroot hook, files of the image (`includes.chroot`) |
+| `image/persistence.conf` | what persists on `melon-data` |
+| `docs/` | concept and plans |
+
+## Related repositories
+
+- [rmenes/melon_pedal](https://github.com/rmenes/melon_pedal) — the pedal: `melon-pedald`, system services, hardware
+- [rmenes/melon_plugins](https://github.com/rmenes/melon_plugins) — the plugins (LV2 / VST3 / AU)

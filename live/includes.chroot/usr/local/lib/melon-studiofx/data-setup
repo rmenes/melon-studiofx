@@ -1,0 +1,54 @@
+#!/bin/sh
+# Melon StudioFX: prepare /data at every boot (run as root by melon-studiofx-data.service).
+#
+# /data is the "melon-data" persistence partition on the USB stick (bind-mounted by live-boot).
+# It keeps presets' media (NAM models, IRs), the settings and the benchmark across reboots.
+# Booted from the plain ISO (a VM) there is no persistence: /data lives in RAM and is lost at shutdown.
+set -u
+DATA=/data
+RUN=/run/melon-studiofx
+OWNER=melon
+GROUP=melon-media
+mkdir -p "$RUN" "$DATA"
+id "$OWNER" >/dev/null 2>&1 || OWNER=root
+getent group "$GROUP" >/dev/null 2>&1 || GROUP=root
+
+if mountpoint -q "$DATA"; then
+    echo persistent > "$RUN/persistence"
+else
+    echo ram > "$RUN/persistence"
+    echo "no melon-data partition: /data is in RAM (settings are lost at shutdown)"
+fi
+
+install -d -o "$OWNER" -g "$GROUP" -m 2775 "$DATA" "$DATA/media" "$DATA/media/NAM" "$DATA/media/IR" \
+    "$DATA/config" "$DATA/config/audio.d" "$DATA/logs"
+
+# Settings: /etc/default/melon-pedal points to /data/config/melon-pedal, so edits survive reboots
+if [ ! -f "$DATA/config/melon-pedal" ]; then
+    install -o "$OWNER" -g "$GROUP" -m 664 /usr/share/melon-studiofx/melon-pedal.default "$DATA/config/melon-pedal"
+fi
+ln -sfn "$DATA/config/melon-pedal" /etc/default/melon-pedal
+# Own per-interface settings (buffer, ports) win over the shipped examples
+for f in "$DATA"/config/audio.d/*.conf; do
+    [ -e "$f" ] && cp "$f" /etc/melon-pedal/audio.d/
+done
+
+# Once: grow the melon-data partition to fill the USB stick (the image ships it at about 1 GB)
+if [ "$(cat "$RUN/persistence")" = persistent ] && [ ! -e "$DATA/.grown" ]; then
+    dev="$(blkid -L melon-data 2>/dev/null || true)"
+    if [ -n "$dev" ]; then
+        name="$(basename "$dev")"
+        disk="/dev/$(lsblk -no PKNAME "$dev" | head -1)"
+        part="$(cat "/sys/class/block/$name/partition" 2>/dev/null || true)"
+        if [ -n "$part" ] && [ -b "$disk" ]; then
+            echo "growing $dev (partition $part of $disk) to fill the stick"
+            if growpart "$disk" "$part"; then
+                resize2fs "$dev" && echo "melon-data now: $(df -h --output=size "$DATA" | tail -1)"
+            else
+                echo "growpart: nothing to grow (or not possible); keeping the current size"
+            fi
+        fi
+    fi
+    touch "$DATA/.grown"
+fi
+exit 0

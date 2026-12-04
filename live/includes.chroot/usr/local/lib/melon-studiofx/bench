@@ -1,0 +1,20 @@
+#!/bin/sh
+# Melon StudioFX: measure what every Melon Plugin costs on THIS computer (run by melon-bench.service).
+#
+# The pedal's dsp_bench.py loads each plugin alone in mod-host and measures the JACK DSP load. The result,
+# /data/plugin_costs.json, is the table melon-pedald uses to refuse a chain that wouldn't fit.
+# The controller is stopped meanwhile (mod-host takes one client at a time) and started again afterwards.
+set -u
+LOG=/run/melon-studiofx/bench.log
+mkdir -p /run/melon-studiofx /data/logs
+{
+    echo "benchmark started $(date '+%Y-%m-%d %H:%M')"
+    . /run/melon-pedal/audio.env 2>/dev/null && echo "audio: ${MELON_CARD_INFO:-?}, ${JACK_PERIOD:-?} x ${JACK_NPERIODS:-?} at ${JACK_RATE:-?} Hz"
+    echo "cpu: $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2- | sed 's/^ //'), $(nproc) threads"
+} > "$LOG"
+
+python3 -u /opt/melon/tools/dsp_bench.py --seconds 5 --settle 1.5 --out /data/plugin_costs.json >> "$LOG" 2>&1
+rc=$?
+echo "benchmark finished (exit $rc) $(date '+%H:%M')" >> "$LOG"
+cp "$LOG" "/data/logs/bench-$(date +%Y%m%d-%H%M).log" 2>/dev/null
+exit $rc

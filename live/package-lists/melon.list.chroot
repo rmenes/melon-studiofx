@@ -1,0 +1,86 @@
+# Melon StudioFX — packages in the image (Debian 13 "trixie").
+# The kernel (linux-image-rt-amd64, PREEMPT_RT) comes from --linux-flavours in build.sh.
+
+# --- live system
+live-boot
+live-config
+live-config-systemd
+systemd-sysv
+systemd-timesyncd
+sudo
+dbus
+dbus-user-session
+libpam-systemd
+cloud-guest-utils
+e2fsprogs
+parted
+util-linux
+exfatprogs
+dosfstools
+
+# --- firmware and CPU microcode (old and new laptops, Steam Deck)
+firmware-linux-free
+firmware-misc-nonfree
+firmware-amd-graphics
+firmware-intel-sound
+firmware-sof-signed
+firmware-realtek
+firmware-iwlwifi
+firmware-atheros
+firmware-brcm80211
+bluez-firmware
+intel-microcode
+amd64-microcode
+
+# --- audio: ALSA + JACK (the Melon Pedal services use jackd directly)
+alsa-utils
+alsa-ucm-conf
+jackd2
+lilv-utils
+liblilv-0-0
+libfftw3-single3
+libfftw3-double3
+libreadline8t64
+
+# libraries the JUCE-built Melon Plugins (LV2) link against
+libasound2t64
+libfreetype6
+libfontconfig1
+libx11-6
+libxext6
+libxrender1
+libxinerama1
+libxrandr2
+libxcursor1
+libxcomposite1
+libgl1
+libcurl4t64
+
+# --- the controller (melon-pedald), the benchmark and the status page: Python, standard library + these
+python3
+python3-jack-client
+python3-numpy
+python3-lilv
+
+# --- kiosk screen: cage (Wayland kiosk compositor) + Chromium
+cage
+chromium
+libgl1-mesa-dri
+libegl1
+libgles2
+fonts-dejavu-core
+fonts-noto-core
+
+# --- Bluetooth (BLE MIDI footswitches such as the M-Vave Chocolate) and networking (melon-pedald uses nmcli)
+bluez
+network-manager
+wpasupplicant
+
+# --- handy on a live stick
+nano
+less
+htop
+pciutils
+usbutils
+ca-certificates
+curl

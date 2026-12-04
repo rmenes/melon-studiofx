@@ -1,0 +1,41 @@
+#!/bin/sh
+# Melon StudioFX: runs inside the image's chroot while live-build builds it.
+set -e
+
+echo "== Melon StudioFX setup"
+
+# group for the NAM / IR media folders (the live user "melon" joins it via user-default-groups)
+getent group melon-media >/dev/null || groupadd --system melon-media
+
+# NAM / IR import from a USB stick (put_NAM_here / put_IR_here folders): the pedal's own installer.
+# udevadm can't reach udev inside the chroot, so its last step fails here; the rules are still installed.
+bash /opt/melon/system/setup-usb-import.sh || true
+[ -x /usr/local/sbin/melon-usb-import ] || { echo "USB import was not installed"; exit 1; }
+
+chmod 755 /usr/local/lib/melon-studiofx/* /etc/systemd/system-generators/melon-cpu-affinity
+chmod 440 /etc/sudoers.d/melon-studiofx
+
+# copy of the defaults where the pedal expects them (replaced by a link to /data/config at boot)
+install -m 644 /usr/share/melon-studiofx/melon-pedal.default /etc/default/melon-pedal
+
+# services
+systemctl enable melon-studiofx-data.service melon-pedal.target melon-jack.service melon-modhost.service \
+    melon-pedald.service melon-status.service melon-kiosk.service melon-bench-auto.service bluetooth.service
+# the pedal's LCD service doesn't exist on a laptop
+systemctl mask melon-display.service
+
+# every Melon binary must find its libraries (a missing one would only show up at boot)
+missing=""
+for f in /usr/local/bin/mod-host /usr/lib/lv2/*.lv2/*.so; do
+    m="$(ldd "$f" 2>/dev/null | grep "not found" || true)"
+    [ -z "$m" ] || missing="$missing\n$f:\n$m"
+done
+if [ -n "$missing" ]; then
+    printf "Missing libraries (add their packages to live/package-lists/melon.list.chroot):%b\n" "$missing"
+    exit 1
+fi
+
+# the controller and the status page compile
+python3 -m compileall -q /opt/melon/melon-pedald /usr/local/lib/melon-studiofx/status >/dev/null
+
+echo "== Melon StudioFX setup done"

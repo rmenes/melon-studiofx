@@ -1,0 +1,14 @@
+[Unit]
+Description=Melon StudioFX: measure the DSP cost of every Melon Plugin on this computer
+After=melon-modhost.service
+Requires=melon-modhost.service
+
+[Service]
+Type=oneshot
+User=melon
+SupplementaryGroups=audio melon-media
+# mod-host serves one command client: stop the controller while measuring, start it again afterwards
+ExecStartPre=+/usr/bin/systemctl stop melon-pedald.service
+ExecStart=/usr/local/lib/melon-studiofx/bench
+ExecStopPost=+/usr/bin/systemctl start --no-block melon-pedald.service
+TimeoutStartSec=30min

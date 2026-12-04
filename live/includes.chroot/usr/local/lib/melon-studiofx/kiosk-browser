@@ -1,0 +1,16 @@
+#!/bin/sh
+# Melon StudioFX: the full-screen browser inside cage (started by melon-kiosk.service).
+# Waits for the status page, then shows it in Chromium's kiosk mode. The browser profile lives in RAM.
+URL="${MELON_KIOSK_URL:-http://127.0.0.1:8080/}"
+for i in $(seq 1 60); do
+    curl -s -o /dev/null "$URL" && break
+    sleep 1
+done
+PROFILE="${XDG_RUNTIME_DIR:-/tmp}/melon-kiosk"
+mkdir -p "$PROFILE"
+# extra flags from /data/config/kiosk.env, e.g. MELON_KIOSK_FLAGS="--disable-gpu" for a laptop with a bad GPU driver
+[ -r /data/config/kiosk.env ] && . /data/config/kiosk.env
+exec chromium --kiosk --ozone-platform=wayland --user-data-dir="$PROFILE" \
+    --no-first-run --noerrdialogs --disable-infobars --disable-session-crashed-bubble \
+    --disable-translate --disable-features=Translate,MediaRouter --password-store=basic \
+    --check-for-update-interval=31536000 ${MELON_KIOSK_FLAGS:-} "$URL"

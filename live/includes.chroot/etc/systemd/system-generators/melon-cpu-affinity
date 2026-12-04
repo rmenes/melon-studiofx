@@ -1,0 +1,28 @@
+#!/bin/sh
+# Melon StudioFX: systemd generator that pins the audio services to their own CPU cores.
+# The pedal uses "audio on cores 2-3, the rest on 0-1"; laptops have 2 to 16+ cores, so this is worked
+# out at every boot: audio = upper half of the cores, everything else = lower half.
+#   1 core: no pinning · 2 cores: audio on 1, rest on 0 · 3 cores: audio on 1-2 · 8 cores: audio on 4-7
+# Override with melon.audiocpus=2,3 (and melon.ctrlcpus=0,1) on the kernel command line.
+out="${1:-/run/systemd/generator}"
+n="$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)"
+[ "$n" -ge 2 ] 2>/dev/null || exit 0
+
+half=$((n / 2))
+audio="$(seq -s ' ' "$half" $((n - 1)))"
+ctrl="$(seq -s ' ' 0 $((half - 1)))"
+for arg in $(cat /proc/cmdline); do
+    case "$arg" in
+        melon.audiocpus=*) audio="$(echo "${arg#*=}" | tr ',' ' ')" ;;
+        melon.ctrlcpus=*) ctrl="$(echo "${arg#*=}" | tr ',' ' ')" ;;
+    esac
+done
+
+pin() {   # pin <unit> <cpus>
+    mkdir -p "$out/$1.d"
+    printf '[Service]\nCPUAffinity=\nCPUAffinity=%s\n' "$2" > "$out/$1.d/50-melon-cpus.conf"
+}
+for u in melon-jack.service melon-modhost.service; do pin "$u" "$audio"; done
+for u in melon-pedald.service melon-status.service melon-kiosk.service melon-bench.service; do pin "$u" "$ctrl"; done
+mkdir -p /run/melon-studiofx 2>/dev/null && printf 'AUDIO_CPUS="%s"\nCTRL_CPUS="%s"\n' "$audio" "$ctrl" > /run/melon-studiofx/cpus.env 2>/dev/null
+exit 0

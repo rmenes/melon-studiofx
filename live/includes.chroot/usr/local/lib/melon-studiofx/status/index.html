@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Melon StudioFX</title>
+<style>
+  :root { --ground:#0D1610; --surface:#172A1F; --line:#2E4A39; --cream:#F3ECD6; --sage:#93AC9A; --dim:#7A9582;
+          --lime:#A6E07A; --amber:#FFB547; --red:#C8262B; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ground); color: var(--cream); font: 16px/1.35 "DejaVu Sans", "Noto Sans", sans-serif; }
+  header { display: flex; align-items: center; gap: 18px; padding: 14px 22px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .logo { font-size: 26px; font-weight: 700; } .logo small { color: var(--lime); font-size: 13px; letter-spacing: .1em; margin-left: 6px; }
+  .grow { flex: 1; }
+  .pill { padding: 4px 10px; border-radius: 12px; background: var(--surface); color: var(--sage); font-size: 14px; }
+  .ok { color: var(--lime); } .warn { color: var(--amber); } .bad { color: #FF7B7B; }
+  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; padding: 16px 22px; }
+  section { background: var(--surface); border-radius: 12px; padding: 14px 16px; }
+  section.wide { grid-column: 1 / -1; }
+  h2 { margin: 0 0 10px; font-size: 13px; letter-spacing: .08em; color: var(--sage); }
+  .big { font-size: 30px; font-weight: 700; }
+  .row { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; }
+  .row span:first-child { color: var(--sage); }
+  button { font: inherit; min-height: 44px; padding: 0 16px; border-radius: 8px; border: 2px solid var(--line);
+           background: transparent; color: var(--cream); cursor: pointer; }
+  button:hover, button:focus-visible { border-color: var(--lime); outline: none; }
+  button.on { background: var(--lime); color: var(--ground); border-color: var(--lime); font-weight: 700; }
+  button.danger { border-color: var(--red); }
+  .chain { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip { min-width: 120px; text-align: left; padding: 6px 10px; }
+  .chip .cat { font-size: 11px; letter-spacing: .07em; color: var(--sage); display: block; }
+  .chip.off { opacity: .45; }
+  .chip.sel { border-color: var(--lime); }
+  .presets { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+  .presets button { min-height: 52px; font-size: 14px; padding: 0 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .presets button.empty { color: var(--dim); border-style: dashed; }
+  .bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; margin: 6px 0; }
+  .bar div { height: 100%; background: var(--lime); }
+  .log { font: 13px/1.4 monospace; color: var(--sage); white-space: pre-wrap; margin-top: 8px; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  #notice { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--amber); color: var(--ground);
+            padding: 10px 18px; border-radius: 8px; font-weight: 700; display: none; }
+  .hint { color: var(--dim); font-size: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <span class="logo">melon<small>STUDIOFX</small></span>
+  <span class="pill" id="version">v…</span>
+  <span class="grow"></span>
+  <span class="pill" id="persist">…</span>
+  <span class="pill" id="dsp">DSP …</span>
+  <button id="bypass" onclick="act({action:'bypass'})">Bypass</button>
+</header>
+
+<main>
+  <section class="wide">
+    <h2>PRESET</h2>
+    <div class="big" id="preset">Waiting for the pedal…</div>
+    <div class="hint" id="pedalhint"></div>
+    <h2 style="margin-top:14px">CHAIN</h2>
+    <div class="chain" id="chain"></div>
+    <h2 style="margin-top:14px">PRESETS</h2>
+    <div class="presets" id="presets"></div>
+  </section>
+
+  <section>
+    <h2>AUDIO INTERFACE</h2>
+    <div class="big" id="card" style="font-size:22px">…</div>
+    <div class="row"><span>Buffer</span><span id="buffer">…</span></div>
+    <div class="row"><span>DSP load / peak</span><span id="load">…</span></div>
+    <div class="bar"><div id="loadbar" style="width:0%"></div></div>
+    <div class="row"><span>Xruns</span><span id="xruns">…</span></div>
+    <div class="row"><span>Services</span><span id="units">…</span></div>
+    <div class="actions"><button onclick="act({action:'restart'})">Restart audio</button></div>
+    <p class="hint">Plug in any class-compliant USB interface: the pedal switches to it by itself (the one plugged in last wins).</p>
+  </section>
+
+  <section>
+    <h2>THIS COMPUTER</h2>
+    <div class="row"><span>CPU</span><span id="cpu">…</span></div>
+    <div class="row"><span>Kernel</span><span id="kernel">…</span></div>
+    <div class="row"><span>Audio cores / other</span><span id="cores">…</span></div>
+    <div class="row"><span>Storage</span><span id="storage">…</span></div>
+    <div class="row"><span>NAM models / IRs</span><span id="media">…</span></div>
+    <p class="hint">To add NAM models and IRs: on any computer, put them in folders <b>put_NAM_here</b> and <b>put_IR_here</b>
+      on a FAT32/exFAT stick and plug it in here. They are copied to this stick.</p>
+  </section>
+
+  <section>
+    <h2>BENCHMARK</h2>
+    <div class="row"><span>Cost table</span><span id="bench">…</span></div>
+    <div class="log" id="benchlog"></div>
+    <div class="actions"><button onclick="act({action:'bench'})">Run benchmark</button></div>
+    <p class="hint">Measures every Melon Plugin on this computer (about 2–3 minutes, no sound meanwhile).
+      The pedal uses it to refuse chains that would not fit.</p>
+  </section>
+
+  <section>
+    <h2>POWER</h2>
+    <div class="actions">
+      <button class="danger" onclick="confirmAct('poweroff')">Power off</button>
+      <button onclick="confirmAct('reboot')">Restart</button>
+    </div>
+    <p class="hint">Footswitch: the Livtra NexFoot works as on the pedal. Other MIDI footswitches: see PEDALD_ARGS in
+      /data/config/melon-pedal.</p>
+  </section>
+</main>
+<div id="notice"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let last = null;
+
+function notice(text) {
+  const n = $('notice'); n.textContent = text; n.style.display = 'block';
+  clearTimeout(notice.t); notice.t = setTimeout(() => n.style.display = 'none', 4000);
+}
+
+async function act(body) {
+  try {
+    const r = await fetch('/api/action', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+    const j = await r.json();
+    if (!j.ok) notice('Not possible right now (is the pedal running?)');
+  } catch (e) { notice('Status page not reachable'); }
+}
+
+function confirmAct(a) {
+  if (confirm(a === 'poweroff' ? 'Power off this computer?' : 'Restart this computer?')) act({action: a});
+}
+
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+
+function render(s) {
+  $('version').textContent = 'v' + s.version;
+  const st = s.storage;
+  $('persist').textContent = st.persistence === 'persistent' ? 'Saved on the stick' : 'Not saved (no persistence)';
+  $('persist').className = 'pill ' + (st.persistence === 'persistent' ? 'ok' : 'warn');
+
+  // audio
+  const a = s.audio;
+  $('card').textContent = a.info || 'Starting…';
+  $('buffer').textContent = a.period ? `${a.period} × ${a.nperiods} at ${a.rate} Hz (${a.buffer_ms} ms)` : '…';
+  const u = s.units || {};
+  const bad = ['melon-jack', 'melon-modhost', 'melon-pedald'].filter(k => u[k] && u[k] !== 'active');
+  $('units').textContent = u['melon-bench'] === 'active' ? 'benchmark running' : (bad.length ? bad.join(', ') + ' not running' : 'all running');
+  $('units').className = bad.length && u['melon-bench'] !== 'active' ? 'warn' : 'ok';
+
+  // computer
+  const c = s.cpu;
+  $('cpu').textContent = `${c.model} (${c.threads} threads)`;
+  $('kernel').textContent = c.kernel + (c.rt ? ' · real-time' : '');
+  $('kernel').className = c.rt ? 'ok' : 'warn';
+  $('cores').textContent = c.audio_cpus ? `${c.audio_cpus} / ${c.ctrl_cpus}` : 'not pinned';
+  $('storage').textContent = st.total_mb ? `${(st.free_mb / 1024).toFixed(1)} GB free of ${(st.total_mb / 1024).toFixed(1)} GB` : '…';
+  $('media').textContent = `${st.nam} / ${st.ir}`;
+
+  // benchmark
+  const b = s.bench;
+  $('bench').textContent = u['melon-bench'] === 'active' ? 'measuring…' :
+    (b.done ? `${b.plugins} plugins, ${b.when}${b.buffer ? ' (buffer ' + b.buffer + ')' : ''}` : 'not measured yet');
+  $('bench').className = b.done ? 'ok' : 'warn';
+  $('benchlog').textContent = (b.log || []).join('\n');
+
+  // pedal
+  const p = s.pedal, L = p.latest || {};
+  const state = L.state, presets = L.presets;
+  if (!p.connected || !state) {
+    $('preset').textContent = u['melon-bench'] === 'active' ? 'Benchmark running…' : 'Waiting for the pedal…';
+    $('pedalhint').textContent = 'melon-pedald starts after JACK and mod-host.';
+    $('chain').replaceChildren(); $('dsp').textContent = 'DSP –';
+  } else {
+    let name = 'Live sound';
+    if (state.slot !== null && state.slot !== undefined && presets && presets.slots[state.slot]) {
+      name = `${state.slot + 1} · ${presets.slots[state.slot].name}`;
+    }
+    $('preset').textContent = name + (state.edited ? '  (edited)' : '');
+    $('pedalhint').textContent = (p.errors || []).map(e => e.msg).join(' · ');
+    $('bypass').className = state.bypass ? 'on' : '';
+    $('bypass').textContent = state.bypass ? 'BYPASSED' : 'Bypass';
+
+    const chain = $('chain'); chain.replaceChildren();
+    (state.chain || []).forEach(blk => {
+      const btn = el('button', 'chip' + (blk.on ? '' : ' off') + (blk.b === state.cur ? ' sel' : ''));
+      btn.append(el('span', 'cat', (blk.cat || '').toUpperCase()), el('span', '', blk.name));
+      btn.title = 'Click: on/off';
+      btn.onclick = () => act({action: 'block', b: blk.b});
+      chain.append(btn);
+    });
+    if (!(state.chain || []).length) chain.append(el('span', 'hint', 'Empty chain (dry signal). Build chains with the phone app or the NexFoot.'));
+
+    const d = state.dsp || {};
+    const load = d.load ?? d.predicted;
+    $('dsp').textContent = 'DSP ' + (load !== undefined && load !== null ? Math.round(load) + '%' : '–');
+    $('load').textContent = (d.load !== undefined && d.load !== null) ? `${Math.round(d.load)}% / ${Math.round(d.peak || 0)}%` : `${Math.round(d.predicted || 0)}% predicted`;
+    $('loadbar').style.width = Math.min(100, load || 0) + '%';
+    $('loadbar').style.background = (load || 0) > 75 ? 'var(--amber)' : 'var(--lime)';
+    $('xruns').textContent = d.xruns ?? '–';
+  }
+
+  if (presets && JSON.stringify(presets.slots) !== JSON.stringify(last && last.slots)) {
+    const grid = $('presets'); grid.replaceChildren();
+    presets.slots.forEach((sl, i) => {
+      const btn = el('button', sl ? '' : 'empty', `${i + 1} ${sl ? sl.name : '—'}`);
+      btn.disabled = !sl;
+      btn.onclick = () => act({action: 'preset', slot: i});
+      grid.append(btn);
+    });
+    last = presets;
+  }
+  if (presets && state) {
+    [...$('presets').children].forEach((btn, i) => btn.classList.toggle('on', i === state.slot));
+  }
+}
+
+async function poll() {
+  try {
+    const r = await fetch('/api/status');
+    render(await r.json());
+  } catch (e) { /* server restarting */ }
+  setTimeout(poll, 1000);
+}
+poll();
+</script>
+</body>
+</html>

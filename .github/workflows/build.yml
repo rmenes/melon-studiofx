@@ -1,0 +1,94 @@
+# Builds the Melon StudioFX live USB image on GitHub's machines.
+#
+# - Every push to main / pull request / manual run: builds the image. Download it under
+#   Actions > (run) > Artifacts (zip with the .img.xz).
+# - Publishing a release (tag v0.1.0 etc.): also attaches the .img.xz, the .iso and checksums to the release.
+# - Manual run (Actions > Build > Run workflow) can pin the Melon repos to a branch, tag or commit.
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      melon_pedal_ref:
+        description: rmenes/melon_pedal branch / tag / commit (empty = default branch)
+        required: false
+      melon_plugins_ref:
+        description: rmenes/melon_plugins branch / tag / commit (empty = default branch)
+        required: false
+  release:
+    types: [published]
+
+env:
+  MELON_PEDAL_REF: ${{ github.event.inputs.melon_pedal_ref }}
+  MELON_PLUGINS_REF: ${{ github.event.inputs.melon_plugins_ref }}
+
+jobs:
+  components:
+    # mod-host + Melon Plugins (LV2, x86-64) + the pedal software, compiled on Debian 13 like the image
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build components
+        run: JOBS=4 ./scripts/build-components.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: components
+          path: components/out
+          retention-days: 7
+
+  image:
+    needs: components
+    runs-on: ubuntu-24.04
+    # live-build mounts /proc, /sys and /dev inside its chroot: needs a privileged container
+    container:
+      image: debian:trixie
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: components
+          path: components/out
+      - name: Build tools
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends live-build debootstrap xorriso squashfs-tools \
+            mtools dosfstools e2fsprogs fdisk grub-efi-amd64-bin grub-pc-bin syslinux syslinux-common \
+            isolinux python3 xz-utils ca-certificates
+          chmod +x components/out/bin/mod-host
+      - name: Build the image
+        run: ./build.sh --skip-components
+      - name: Compress
+        run: |
+          cd out
+          xz -T0 -6 -k melon-studiofx-*-amd64.img
+          ls -lh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: melon-studiofx-img
+          path: |
+            out/*.img.xz
+            out/*-manifest.txt
+            out/*-SHA256SUMS
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-log
+          path: out/lb-build.log
+          retention-days: 7
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apt-get install -y -qq --no-install-recommends gh git
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          cd out
+          sha256sum *.img.xz >> melon-studiofx-*-SHA256SUMS
+          gh release upload "${{ github.event.release.tag_name }}" *.img.xz *.iso *-SHA256SUMS *-manifest.txt \
+            --repo "${{ github.repository }}" --clobber
