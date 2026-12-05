@@ -7,10 +7,11 @@ It runs the same software as the [Melon Pedal](https://github.com/rmenes/melon_p
 `melon-pedald` and the [Melon Plugins](https://github.com/rmenes/melon_plugins) — on Debian 13 with a
 real-time kernel.
 
-> **v0.1.6 status:** bootable base with a first Melon GUI. It boots into a full-screen page where you load and
-> save presets, build the chain (add, replace, move, remove, on/off), choose the input and output, set the parameters of each block and join
-> a Wi-Fi network, with mouse, touch or keyboard. The Livtra NexFoot and the phone app work as on the pedal. Parallel paths
-> (see `docs/concept.md`) come next.
+> **v0.2.0 status:** bootable base with the Melon GUI. It boots into a full-screen page where you load and
+> save presets, build the rig and set the parameters of each block, with mouse, touch or keyboard: up to
+> **4 signal paths** (each from its own input to its own output, as many as the interface has inputs), and
+> inside a path a **split into 2–4 parallel branches** that merge again. Wi-Fi, SSH / SFTP, buffer setting.
+> The Livtra NexFoot and the phone app work as on the pedal.
 
 ## What's in the image
 
@@ -23,10 +24,11 @@ real-time kernel.
 | `melon-cpu-affinity` | pins JACK and mod-host to the upper half of the CPU cores, the rest to the lower half |
 | melon-data partition | `/data` (NAM models, IRs, settings, benchmark), `/home` and Bluetooth pairings survive reboots |
 | First-boot benchmark | measures every plugin on *this* computer → `/data/plugin_costs.json` (the pedal's DSP limit) |
-| Melon GUI + kiosk | `cage` + Chromium full screen on http://127.0.0.1:8080: **Play** (presets, chain, block parameters) and **System** (Wi-Fi, interface, computer, benchmark, power). Melon branding from `melon_plugins/branding`, Fredoka font |
+| Melon GUI + kiosk | `cage` + Chromium full screen on http://127.0.0.1:8080: **Play** (presets, paths with their inputs / outputs, splits into branches, block parameters) and **System** (Wi-Fi, interface, buffer, computer, benchmark, power). Melon branding from `melon_plugins/branding`, Fredoka font |
 | Wi-Fi | NetworkManager; scan / join / forget from the GUI (Wi-Fi button in the header) through melon-pedald, as in the phone app. A polkit rule lets the `netdev` group manage it; saved networks live in `/data/network` on the stick |
 | SSH | `ssh melon@<address>` (address on the System page), password **StudioFX**, full `sudo` without a password. Host keys are made once per stick and kept on `/data`. Anyone on the same network who knows the password can log in: change it for the session with `passwd`, or don't join untrusted networks |
 | NAM models and IRs | Melon NAM reads **`/data/media/NAM`** (.nam, .aidax, .json), Melon Cab reads **`/data/media/IR`** (.wav, .aif, .flac); sub-folders are fine. Copy them with **SFTP** (FileZilla, WinSCP, `sftp melon@<address>`, password StudioFX: the folders `NAM` and `IR` in melon's home point there) or with the USB import below. New files appear the next time the model / IR list is opened |
+| Signal paths | melon-pedald 0.6 (`melon_pedal` branch `feature/paths`, see its `docs/multifx-design.md` §7): up to 4 paths, one per input, each with its own output; a path can split into 2–4 branches that merge again (an empty branch is the dry signal). A preset holds the whole rig |
 | USB import | a FAT32/exFAT stick with `put_NAM_here` / `put_IR_here` folders is copied to `/data/media` |
 
 ## Use it

@@ -27,7 +27,8 @@ CTYPES = {".svg": "image/svg+xml", ".png": "image/png", ".ttf": "font/ttf", ".wo
 # remote API ops the page may send as they are (see melon_pedald/remote.py)
 PEDAL_OPS = {"set", "bypass", "load_plugin", "add_block", "remove_block", "move_block", "block_on",
              "select_block", "load_preset", "save_preset", "get",
-             "wifi_status", "wifi_scan", "wifi_connect", "wifi_forget", "audio_set"}
+             "wifi_status", "wifi_scan", "wifi_connect", "wifi_forget", "audio_set",
+             "place_block", "path_add", "path_remove", "path_io", "branches", "branch_remove"}
 
 
 def read_kv(path):
@@ -201,7 +202,28 @@ def bench_info():
             info["buffer"] = data.get("buffer")
         except (OSError, ValueError):
             pass
-    info["log"] = read_text("/run/melon-studiofx/bench.log").splitlines()[-4:]
+    # the log of the last run: /run (this boot) or the newest copy in /data/logs
+    log = "/run/melon-studiofx/bench.log"
+    if not os.path.exists(log):
+        try:
+            old = sorted(f for f in os.listdir("/data/logs") if f.startswith("bench-"))
+            log = os.path.join("/data/logs", old[-1]) if old else log
+        except OSError:
+            pass
+    lines = read_text(log).splitlines()
+    info["log"] = lines[-4:]
+    info["exit"] = None
+    for line in reversed(lines):
+        if line.startswith("benchmark finished (exit "):
+            try:
+                info["exit"] = int(line.split("(exit ", 1)[1].split(")", 1)[0])
+            except (IndexError, ValueError):
+                pass
+            break
+    # the line that says why, for a failed run
+    errs = [x for x in lines if x and not x.startswith(("benchmark ", "audio:", "cpu:", " ")) and
+            any(w in x for w in ("Error", "error", "No LV2", "cannot", "can't", "not ", "fail", "Traceback"))]
+    info["error"] = errs[-1][:160] if errs else ""
     return info
 
 

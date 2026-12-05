@@ -22,7 +22,9 @@ on:
     types: [published]
 
 env:
-  MELON_PEDAL_REF: ${{ github.event.inputs.melon_pedal_ref }}
+  # melon-pedald 0.6 (signal paths, splits) lives on melon_pedal's feature/paths branch until it is merged
+  # there; then set this back to the default branch ('' = default)
+  MELON_PEDAL_REF: ${{ github.event.inputs.melon_pedal_ref || 'feature/paths' }}
   MELON_PLUGINS_REF: ${{ github.event.inputs.melon_plugins_ref }}
 
 jobs:

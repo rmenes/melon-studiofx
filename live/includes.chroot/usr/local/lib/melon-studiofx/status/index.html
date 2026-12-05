@@ -101,12 +101,31 @@
   .iogrid button small { font: 600 12px var(--label); color: var(--sage); letter-spacing: .06em; }
   .iogrid button.on { background: var(--rind); border-color: var(--rind); color: var(--night); }
   .iogrid button.on small { color: var(--night); }
+  .paths { display: flex; flex-direction: column; gap: 14px; }
+  .pathbox { border: 2px solid var(--line); border-radius: 18px; padding: 8px 10px 10px; background: rgba(15,32,22,.35); }
+  .pathbox.cur { border-color: var(--rind-deep); }
+  .pathhead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+  .pathhead .pname2 { font: 700 13px var(--label); letter-spacing: .14em; color: var(--leaf); text-transform: uppercase; }
+  .pathhead button { min-height: 36px; padding: 0 12px; font-size: 13px; border-radius: 10px; }
+  .pathhead .hint { font-size: 13px; }
+  .splitbox { display: flex; flex-direction: column; gap: 8px; padding: 6px 10px; border-left: 4px solid var(--rind);
+              border-right: 4px solid var(--rind); border-radius: 14px; flex: none; }
+  .lane { display: flex; align-items: center; }
+  .lanetag { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; margin-right: 6px;
+             font: 700 14px var(--round); color: var(--leaf); }
+  .lanetag button { min-height: 0; width: 26px; height: 26px; padding: 0; border-radius: 50%; font-size: 13px; line-height: 1; }
+  .addmini { flex: none; width: 52px; min-height: 52px; padding: 0; border-style: dashed; background: transparent; color: var(--leaf); font-size: 24px; }
+  .addpath { margin-top: 12px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .lane .block { min-height: 84px; }
+  .pathbox .chain { align-items: center; }
+  .pathbox .chain > .block, .pathbox .chain > .addblock, .pathbox .chain > .addmini { align-self: center; }
   .wire { align-self: center; width: 22px; height: 4px; background: var(--rind); flex: none; }
   .block { position: relative; flex: none; width: 168px; min-height: 104px; text-align: left; padding: 10px 12px 10px 16px;
            border-radius: 18px; display: flex; flex-direction: column; gap: 2px; overflow: hidden; }
   .block::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 7px; background: var(--rind); }
   .block .cat { font: 700 12px var(--label); letter-spacing: .12em; color: var(--sage); text-transform: uppercase; }
-  .block .nm { font: 600 18px/1.15 var(--round); padding-right: 30px; overflow-wrap: anywhere; }
+  .block .nm { font: 600 17px/1.15 var(--round); padding-right: 30px; overflow-wrap: break-word; hyphens: auto; }
+  .block .nm.long { font-size: 15px; }
   .block .cost { font-size: 13px; color: var(--dim); margin-top: auto; }
   .block.off { opacity: .5; } .block.off::before { background: var(--dim); }
   .block.sel { border-color: var(--flesh); background: var(--rind-dark); box-shadow: 0 0 0 3px rgba(255,93,115,.25); }
@@ -291,8 +310,8 @@
     </div>
 
     <div class="chainwrap card">
-      <h2>Chain <span class="hint" style="letter-spacing:0;text-transform:none;font-weight:500">· tap a block to edit it, the round button turns it on or off</span></h2>
-      <div class="chain" id="chain"></div>
+      <h2>Chain <span class="hint" style="letter-spacing:0;text-transform:none;font-weight:500">· tap a block to edit it, the round button turns it on or off · IN / OUT choose the interface's input and output</span></h2>
+      <div id="chain"></div>
     </div>
 
     <div class="blockpanel card" id="blockPanel"></div>
@@ -450,24 +469,33 @@ function catRank(cat) {
   return i < 0 ? 99 : i;
 }
 
-function pluginPicker(mode) {     // mode: 'add' | 'replace'
+function placeName(st, loc) {
+  const n = (st.paths || [{}]).length, path = (st.paths || [])[loc.path] || {};
+  const p = n > 1 ? `Path ${loc.path + 1}` : 'The chain';
+  if (!path.branches) return p;
+  if (loc.seg === 'branch') return `${p} · branch ${String.fromCharCode(65 + loc.lane)}`;
+  return `${p} · ${loc.seg === 'pre' ? 'before the split' : 'after the merge'}`;
+}
+
+function pluginPicker(mode, target) {     // mode: 'add' | 'replace'; target {path, seg, lane} for 'add'
   const L = S.pedal.latest, list = (L.plugins && L.plugins.list) || [], st = L.state;
   const curBlock = st && st.chain ? st.chain.find(b => b.b === st.cur) : null;
   const groups = {};
   list.forEach(p => { (groups[p.cat || 'Other'] = groups[p.cat || 'Other'] || []).push(p); });
   const cats = Object.keys(groups).sort((a, b) => catRank(a) - catRank(b) || a.localeCompare(b));
-  const body = [el('h3', {text: mode === 'add' ? 'Add a block' : `Replace ${curBlock ? curBlock.name : 'block'}`})];
+  const body = [el('h3', {text: mode === 'add' ? `Add a block${target && st.paths && (st.paths.length > 1 || st.paths[target.path].branches) ? ' · ' + placeName(st, target) : ''}`
+                                                : `Replace ${curBlock ? curBlock.name : 'block'}`})];
   if (!list.length) body.push(el('p', {class: 'hint', text: 'No plugins found.'}));
   cats.forEach(cat => {
     body.push(el('h2', {text: cat}));
     body.push(el('div', {class: 'picker'}, ...groups[cat].map(p =>
       el('button', {class: curBlock && mode === 'replace' && curBlock.i === p.i ? 'cur' : '',
-                    onclick: () => { closeDialog(); pedal(mode === 'add' ? {op: 'add_block', i: p.i} : {op: 'load_plugin', i: p.i}); }},
+                    onclick: () => { closeDialog(); pedal(mode === 'add' ? Object.assign({op: 'add_block', i: p.i}, target || {}) : {op: 'load_plugin', i: p.i}); }},
          el('span', {text: p.name.replace(/^Melon /, '')}),
          el('small', {text: p.cost !== undefined && p.cost !== null ? `${(+p.cost).toFixed(1)}%` : ''})))));
   });
   body.push(el('p', {class: 'hint', text: mode === 'add'
-    ? 'The new block goes to its place in the chain: gate → pitch → comp → drive → amp → cab → mod → delay → reverb → EQ. The % is its DSP cost on this computer.'
+    ? 'The new block goes to its place in this part of the chain: gate → pitch → comp → drive → amp → cab → mod → delay → reverb → EQ. The % is its DSP cost on this computer.'
     : 'The selected block gets the new plugin; the rest of the chain stays.'}));
   body.push(el('div', {class: 'foot'}, el('button', {class: 'ghost', text: 'Close', onclick: closeDialog})));
   openDialog(...body);
@@ -669,28 +697,33 @@ function clean(s) { return [...(s || '')].filter(c => CHARSET.includes(c)).join(
 function bankLabel(i) { return `${Math.floor(i / 6) + 1}-${String(i % 6 + 1).padStart(2, '0')}`; }
 
 /* Inputs and outputs of the interface (melon-pedald: instant, remembered per interface) */
-let ioOpen = false;
-function ioDialog() {
-  ioOpen = true; sig.io = null;
+let ioOpen = false, ioPath = 0;
+function ioDialog(n) {
+  ioOpen = true; ioPath = n || 0; sig.io = null;
   openDialog(el('div', {id: 'ioBody'}));
   drawIo();
 }
 function drawIo() {
   const body = $('ioBody');
   if (!ioOpen || !body) { ioOpen = false; return; }
-  const au = S.pedal.latest.audio || {};
-  if (!changed('io', [au.card, au.in, au.out, au.inputs, au.outputs])) return;
-  const opt = (o, cur, key) => el('button', {class: o.id === cur ? 'on' : '',
-      onclick: () => pedal({op: 'audio_set', [key]: o.id})},
+  const au = S.pedal.latest.audio || {}, st = S.pedal.latest.state || {};
+  const paths = st.paths || [{in: au.in, out: au.out}];
+  const n = Math.min(ioPath, paths.length - 1);
+  const cur = n === 0 ? {in: au.in, out: au.out} : paths[n];
+  if (!changed('io', [au.card, cur.in, cur.out, au.inputs, au.outputs, n, paths.length])) return;
+  const send = (key, id) => pedal(n === 0 ? {op: 'audio_set', [key]: id} : {op: 'path_io', path: n, [key]: id});
+  const opt = (o, now, key) => el('button', {class: o.id === now ? 'on' : '', onclick: () => send(key, o.id)},
     el('span', {text: o.label}), el('small', {text: o.stereo ? 'STEREO' : 'MONO'}));
   body.replaceChildren(
-    el('h3', {text: 'Inputs and outputs'}),
-    el('p', {class: 'hint', text: `${au.info || au.card || 'Audio interface'}. The choice is instant and remembered for this interface.`}),
+    el('h3', {text: paths.length > 1 ? `Path ${n + 1}: input and output` : 'Inputs and outputs'}),
+    el('p', {class: 'hint', text: `${au.info || au.card || 'Audio interface'}. The choice is instant. ` +
+      (n === 0 ? 'Remembered for this interface.' : 'Saved with the preset.')}),
     el('h2', {text: 'Input: where the guitar is plugged in'}),
-    el('div', {class: 'iogrid'}, ...(au.inputs || []).map(o => opt(o, au.in, 'in'))),
+    el('div', {class: 'iogrid'}, ...(au.inputs || []).map(o => opt(o, cur.in, 'in'))),
     el('p', {class: 'hint', text: 'A mono input feeds both sides of the chain. Guitar: pick the instrument (Hi-Z) input of your interface, e.g. input 2 on the PreSonus iOne; a stereo pair is for keyboards or a stereo source.'}),
     el('h2', {text: 'Output: to the amp, monitors or headphones'}),
-    el('div', {class: 'iogrid'}, ...(au.outputs || []).map(o => opt(o, au.out, 'out'))),
+    el('div', {class: 'iogrid'}, ...(au.outputs || []).map(o => opt(o, cur.out, 'out'))),
+    paths.length > 1 ? el('p', {class: 'hint', text: 'Two paths on the same output are mixed together there.'}) : '',
     (au.inputs || []).length ? '' : el('p', {class: 'hint', text: 'No interface ports found: is the audio running?'}),
     el('div', {class: 'foot'}, el('button', {class: 'primary', text: 'Done', onclick: closeDialog})));
 }
@@ -785,27 +818,110 @@ function ioLabel(list, id, fallback) {
   const o = (list || []).find(o => o.id === id);
   return o ? o.label.replace(/^(In|Out) /, '') : fallback;
 }
+function blockBtn(b, st) {
+  const pwr = el('button', {class: 'pwr' + (b.on ? ' lit' : ''), title: b.on ? 'Turn off' : 'Turn on', 'aria-label': 'on/off',
+    onclick: (e) => { e.stopPropagation(); pedal({op: 'block_on', b: b.b}); }}, svgUse('power'));
+  return el('button', {class: 'block' + (b.on ? '' : ' off') + (b.b === st.cur ? ' sel' : ''),
+                       onclick: () => pedal({op: 'select_block', b: b.b})},
+    el('span', {class: 'cat', text: b.cat || ''}),
+    el('span', {class: 'nm' + (b.name.replace(/^Melon /, '').length > 10 ? ' long' : ''), text: b.name.replace(/^Melon /, '')}),
+    el('span', {class: 'cost', text: b.cost !== undefined ? `${(+b.cost).toFixed(1)}% DSP` : ''}), pwr);
+}
+function series(blocks, st) {        // blocks joined by wires
+  const out = [];
+  blocks.forEach(b => { out.push(el('span', {class: 'wire'})); out.push(blockBtn(b, st)); });
+  return out;
+}
+function addBtn(target, mini, title) {
+  return el('button', {class: mini ? 'addmini' : 'addblock', title: title || 'Add a block',
+                       onclick: () => pluginPicker('add', target)}, '+');
+}
+
 function drawChain(st) {
   const chain = st.chain || [];
   const au = (S.pedal.latest.audio) || {};
-  const inL = ioLabel(au.inputs, au.in, '–'), outL = ioLabel(au.outputs, au.out, '–');
-  if (!changed('chain', [chain.map(b => [b.b, b.name, b.on, b.cat, b.cost]), st.cur, inL, outL])) return;
-  const kids = [el('button', {class: 'jack', title: 'Choose the input', onclick: () => ioDialog()}, 'IN', el('b', {text: inL}))];
-  chain.forEach(b => {
-    kids.push(el('span', {class: 'wire'}));
-    const pwr = el('button', {class: 'pwr' + (b.on ? ' lit' : ''), title: b.on ? 'Turn off' : 'Turn on', 'aria-label': 'on/off',
-      onclick: (e) => { e.stopPropagation(); pedal({op: 'block_on', b: b.b}); }}, svgUse('power'));
-    kids.push(el('button', {class: 'block' + (b.on ? '' : ' off') + (b.b === st.cur ? ' sel' : ''),
-                            onclick: () => pedal({op: 'select_block', b: b.b})},
-      el('span', {class: 'cat', text: b.cat || ''}),
-      el('span', {class: 'nm', text: b.name.replace(/^Melon /, '')}),
-      el('span', {class: 'cost', text: b.cost !== undefined ? `${(+b.cost).toFixed(1)}% DSP` : ''}), pwr));
+  const paths = st.paths || [{in: au.in, out: au.out, branches: 0}];
+  const maxPaths = st.max_paths || 1;
+  const curBlk = chain.find(b => b.b === st.cur);
+  if (!changed('chain', [chain.map(b => [b.b, b.name, b.on, b.cat, b.cost, b.path || 0, b.seg || 'pre', b.lane || 0]),
+                         st.cur, paths, maxPaths, au.in, au.out, au.inputs, au.outputs])) return;
+  const multi = paths.length > 1;
+  const boxes = paths.map((path, n) => {
+    const io = n === 0 ? {in: au.in, out: au.out} : path;
+    const mine = chain.filter(b => (b.path || 0) === n);
+    const at = (seg, lane) => mine.filter(b => (b.seg || 'pre') === seg && (seg !== 'branch' || (b.lane || 0) === lane));
+    const row = [el('button', {class: 'jack', title: 'Choose the input', onclick: () => ioDialog(n)}, 'IN', el('b', {text: ioLabel(au.inputs, io.in, '–')}))];
+    if (!path.branches) {
+      row.push(...series(at('pre'), st), el('span', {class: 'wire'}), addBtn({path: n, seg: 'pre', lane: 0}));
+    } else {
+      row.push(...series(at('pre'), st), el('span', {class: 'wire'}),
+               addBtn({path: n, seg: 'pre', lane: 0}, true, 'Add a block before the split'), el('span', {class: 'wire'}));
+      const lanes = [];
+      for (let k = 0; k < path.branches; k++) {
+        const tag = el('span', {class: 'lanetag'}, String.fromCharCode(65 + k),
+          el('button', {class: 'ghost', title: `Remove branch ${String.fromCharCode(65 + k)}`, onclick: () => {
+            const nb = at('branch', k).length;
+            confirmBox(`Remove branch ${String.fromCharCode(65 + k)}?`, nb ? `Its ${nb} block${nb > 1 ? 's' : ''} leave the chain.` : 'It has no blocks.',
+              'Remove', () => pedal({op: 'branch_remove', path: n, lane: k}), true);
+          }}, '×'));
+        const blocks = at('branch', k);
+        lanes.push(el('div', {class: 'lane'}, tag, ...(blocks.length ? series(blocks, st).slice(1) : [el('span', {class: 'hint', style: 'margin-right:8px', text: 'dry'})]),
+          el('span', {class: 'wire'}), addBtn({path: n, seg: 'branch', lane: k}, true, `Add a block to branch ${String.fromCharCode(65 + k)}`)));
+      }
+      row.push(el('div', {class: 'splitbox'}, ...lanes));
+      row.push(...series(at('post'), st), el('span', {class: 'wire'}), addBtn({path: n, seg: 'post', lane: 0}, true, 'Add a block after the merge'));
+    }
+    row.push(el('span', {class: 'wire'}), el('button', {class: 'jack', title: 'Choose the output', onclick: () => ioDialog(n)}, 'OUT', el('b', {text: ioLabel(au.outputs, io.out, '–')})));
+    const tools = [];
+    if (!path.branches) tools.push(el('button', {text: 'Split', title: 'Split into parallel branches that merge again', onclick: () => pedal({op: 'branches', path: n, n: 2})}));
+    else {
+      if (path.branches < 4) tools.push(el('button', {text: '+ Branch', onclick: () => pedal({op: 'branches', path: n, n: path.branches + 1})}));
+      tools.push(el('button', {text: 'Unsplit', onclick: () => {
+        const lost = mine.filter(b => b.seg === 'branch' && (b.lane || 0) > 0).length;
+        const go = () => pedal({op: 'branches', path: n, n: 0});
+        lost ? confirmBox('Unsplit this path?', `Branch A stays in series; the ${lost} block${lost > 1 ? 's' : ''} of the other branches leave the chain.`, 'Unsplit', go, true) : go();
+      }}));
+    }
+    if (n > 0) tools.push(el('button', {class: 'danger', text: 'Remove path', onclick: () => confirmBox(`Remove path ${n + 1}?`,
+      mine.length ? `Its ${mine.length} block${mine.length > 1 ? 's' : ''} leave the rig.` : 'It has no blocks.', 'Remove', () => pedal({op: 'path_remove', path: n}), true)}));
+    return el('div', {class: 'pathbox' + (multi && curBlk && (curBlk.path || 0) === n ? ' cur' : '')},
+      el('div', {class: 'pathhead'}, el('span', {class: 'pname2', text: multi ? `Path ${n + 1}` : 'Signal'}),
+        path.branches ? el('span', {class: 'hint', text: `split into ${path.branches} branches · they merge before the output`}) : '',
+        el('span', {class: 'grow'}), ...tools),
+      el('div', {class: 'chain'}, ...row));
   });
-  kids.push(el('span', {class: 'wire'}));
-  kids.push(el('button', {class: 'addblock', title: 'Add a block', onclick: () => pluginPicker('add')}, '+'));
-  kids.push(el('span', {class: 'wire'}));
-  kids.push(el('button', {class: 'jack', title: 'Choose the output', onclick: () => ioDialog()}, 'OUT', el('b', {text: outL})));
-  $('chain').replaceChildren(...kids);
+  const canAdd = paths.length < maxPaths && st.paths;
+  const foot = st.paths ? el('div', {class: 'addpath'},
+    el('button', {class: 'primary', text: '+ Add path', disabled: !canAdd, onclick: () => pedal({op: 'path_add'})}),
+    el('span', {class: 'hint', text: canAdd ? `Another input → chain → output. This interface allows ${maxPaths} path${maxPaths > 1 ? 's' : ''} (one per input).`
+      : `This interface allows ${maxPaths} path${maxPaths > 1 ? 's' : ''}: one per input and output. A 4 in / 4 out interface allows 4.`})) : '';
+  $('chain').replaceChildren(el('div', {class: 'paths'}, ...boxes), foot);
+}
+
+function movePlaces(st, blk) {      // where the selected block could go (other paths / branches)
+  const out = [];
+  (st.paths || []).forEach((p, n) => {
+    const here = [];
+    if (!p.branches) here.push({path: n, seg: 'pre', lane: 0});
+    else {
+      here.push({path: n, seg: 'pre', lane: 0});
+      for (let k = 0; k < p.branches; k++) here.push({path: n, seg: 'branch', lane: k});
+      here.push({path: n, seg: 'post', lane: 0});
+    }
+    here.forEach(l => {
+      const same = (blk.path || 0) === l.path && (blk.seg || 'pre') === l.seg && (l.seg !== 'branch' || (blk.lane || 0) === l.lane);
+      if (!same) out.push(l);
+    });
+  });
+  return out;
+}
+function moveDialog(blk) {
+  const st = S.pedal.latest.state;
+  openDialog(el('h3', {text: `Move ${blk.name.replace(/^Melon /, '')} to…`}),
+    el('div', {class: 'picker'}, ...movePlaces(st, blk).map(l => el('button', {onclick: () => {
+      closeDialog(); pedal(Object.assign({op: 'place_block', b: blk.b}, l)); }}, el('span', {text: placeName(st, l)})))),
+    el('p', {class: 'hint', text: 'It goes to its category\'s place there and keeps its settings.'}),
+    el('div', {class: 'foot'}, el('button', {class: 'ghost', text: 'Cancel', onclick: closeDialog})));
 }
 
 function drawBlock(st, plugin) {
@@ -818,21 +934,25 @@ function drawBlock(st, plugin) {
         el('div', {},
           el('div', {class: 'big', text: chain.length ? 'Tap a block to edit it' : 'The chain is empty: you hear the dry guitar'}),
           el('p', {class: 'hint', text: 'Add a drive, an amp (Melon NAM), a cab, a delay… Then save it as a preset.'}),
-          el('button', {class: 'primary', text: '+ Add a block', onclick: () => pluginPicker('add')}))));
+          el('button', {class: 'primary', text: '+ Add a block', onclick: () => pluginPicker('add', {path: 0, seg: 'pre', lane: 0})}))));
     }
     return;
   }
   const controls = (plugin && plugin.gen === st.gen && plugin.controls) || [];
   const values = st.values || [];
   const pos = chain.indexOf(blk);
-  if (changed('block', ['blk', st.gen, blk.b, blk.name, blk.on, pos, chain.length, controls.length])) {
+  const loc = (b) => b ? `${b.path || 0}/${b.seg || 'pre'}/${b.seg === 'branch' ? b.lane || 0 : 0}` : '';
+  const canLeft = pos > 0 && loc(chain[pos - 1]) === loc(blk), canRight = pos < chain.length - 1 && loc(chain[pos + 1]) === loc(blk);
+  const places = movePlaces(st, blk);
+  if (changed('block', ['blk', st.gen, blk.b, blk.name, blk.on, pos, chain.length, controls.length, canLeft, canRight, places.length])) {
     const head = el('div', {class: 'bphead'},
       el('div', {}, el('div', {class: 'cat', text: blk.cat || ''}), el('div', {class: 'title', text: blk.name})),
       el('span', {class: 'grow'}),
       el('div', {class: 'tools'},
         el('button', {class: blk.on ? 'primary' : '', text: blk.on ? 'On' : 'Off', onclick: () => pedal({op: 'block_on', b: blk.b})}),
-        el('button', {text: '◀ Move', disabled: pos === 0, onclick: () => pedal({op: 'move_block', b: blk.b, to: blk.b - 1})}),
-        el('button', {text: 'Move ▶', disabled: pos === chain.length - 1, onclick: () => pedal({op: 'move_block', b: blk.b, to: blk.b + 1})}),
+        el('button', {text: '◀ Move', disabled: !canLeft, onclick: () => pedal({op: 'move_block', b: blk.b, to: blk.b - 1})}),
+        el('button', {text: 'Move ▶', disabled: !canRight, onclick: () => pedal({op: 'move_block', b: blk.b, to: blk.b + 1})}),
+        places.length ? el('button', {text: 'Move to…', onclick: () => moveDialog(blk)}) : '',
         el('button', {text: 'Replace…', onclick: () => pluginPicker('replace')}),
         el('button', {class: 'danger', text: 'Remove', onclick: () => confirmBox('Remove this block?',
           `${blk.name} leaves the chain. Save the preset afterwards to keep the change.`, 'Remove',
@@ -920,9 +1040,11 @@ function drawSystem(s) {
   $('persist').textContent = st.persistence === 'persistent' ? 'yes' : 'no (presets are lost at power off)';
   $('persist').className = st.persistence === 'persistent' ? 'ok' : 'warn';
   $('media').textContent = `${st.nam} / ${st.ir}`;
+  const failed = !b.done && b.exit !== null && b.exit !== undefined && b.exit !== 0;
   $('bench').textContent = u['melon-bench'] === 'active' ? 'measuring…' :
-    (b.done ? `${b.plugins} plugins, ${b.when}${b.buffer ? ' (buffer ' + b.buffer + ')' : ''}` : 'not measured yet');
-  $('bench').className = b.done ? 'ok' : 'warn';
+    (b.done ? `${b.plugins} plugins, ${b.when}${b.buffer ? ' (buffer ' + b.buffer + ')' : ''}` :
+     failed ? `failed (exit ${b.exit})${b.error ? ': ' + b.error : ''}` : 'not measured yet');
+  $('bench').className = b.done ? 'ok' : failed ? 'bad' : 'warn';
   $('benchlog').textContent = (b.log || []).join('\n');
 }
 
