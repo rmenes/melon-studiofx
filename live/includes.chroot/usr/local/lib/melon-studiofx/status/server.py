@@ -27,7 +27,7 @@ CTYPES = {".svg": "image/svg+xml", ".png": "image/png", ".ttf": "font/ttf", ".wo
 # remote API ops the page may send as they are (see melon_pedald/remote.py)
 PEDAL_OPS = {"set", "bypass", "load_plugin", "add_block", "remove_block", "move_block", "block_on",
              "select_block", "load_preset", "save_preset", "get",
-             "wifi_status", "wifi_scan", "wifi_connect", "wifi_forget"}
+             "wifi_status", "wifi_scan", "wifi_connect", "wifi_forget", "audio_set"}
 
 
 def read_kv(path):
