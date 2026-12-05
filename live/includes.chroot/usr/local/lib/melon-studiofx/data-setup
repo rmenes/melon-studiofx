@@ -35,6 +35,14 @@ install -d -o "$OWNER" -g "$GROUP" -m 2775 "$DATA" "$DATA/media" "$DATA/media/NA
 install -d -o root -g root -m 700 "$DATA/network" "$DATA/network/system-connections"
 rfkill unblock wifi 2>/dev/null || true
 
+# SSH host keys: made once per stick, kept on /data (the image ships none)
+install -d -o root -g root -m 700 "$DATA/ssh"
+for t in ed25519 ecdsa rsa; do
+    [ -s "$DATA/ssh/ssh_host_${t}_key" ] || ssh-keygen -q -t "$t" -N '' -C "melon-studiofx" -f "$DATA/ssh/ssh_host_${t}_key"
+    install -o root -g root -m 600 "$DATA/ssh/ssh_host_${t}_key" /etc/ssh/
+    install -o root -g root -m 644 "$DATA/ssh/ssh_host_${t}_key.pub" /etc/ssh/
+done
+
 # Settings: /etc/default/melon-pedal points to /data/config/melon-pedal, so edits survive reboots
 if [ ! -f "$DATA/config/melon-pedal" ]; then
     install -o "$OWNER" -g "$GROUP" -m 664 /usr/share/melon-studiofx/melon-pedal.default "$DATA/config/melon-pedal"

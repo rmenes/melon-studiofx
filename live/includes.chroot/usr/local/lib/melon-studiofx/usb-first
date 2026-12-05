@@ -1,0 +1,15 @@
+#!/bin/sh
+# Melon StudioFX (runs before melon-audio picks the interface): at boot udev announces every sound card,
+# and melon-audio's hotplug hook remembers the last one as "plugged in last", even a built-in card. Then
+# the laptop's own sound (e.g. HDA Intel PCH) wins over a USB interface that was plugged in at boot.
+# Forget the remembered card unless it is a USB interface, so a USB interface always comes first.
+LAST=/run/melon-pedal/last-plugged
+[ -f "$LAST" ] || exit 0
+card="$(sed -n 's/^CARD=//p' "$LAST")"
+for d in /proc/asound/card*; do
+    [ "$(cat "$d/id" 2>/dev/null)" = "$card" ] || continue
+    [ -e "$d/usbid" ] && exit 0                      # a USB interface: keep it
+done
+rm -f "$LAST"
+echo "usb-first: '$card' is not a USB interface, not treated as plugged in last"
+exit 0

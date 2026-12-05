@@ -79,6 +79,8 @@ fonts-noto-core
 # --- Bluetooth (BLE MIDI footswitches such as the M-Vave Chocolate) and networking (melon-pedald uses nmcli)
 bluez
 network-manager
+# remote troubleshooting: ssh melon@<address> (password StudioFX)
+openssh-server
 wpasupplicant
 # Wi-Fi from the GUI: polkit lets the melon user (group netdev) manage NetworkManager; regulatory database
 polkitd

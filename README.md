@@ -7,7 +7,7 @@ It runs the same software as the [Melon Pedal](https://github.com/rmenes/melon_p
 `melon-pedald` and the [Melon Plugins](https://github.com/rmenes/melon_plugins) — on Debian 13 with a
 real-time kernel.
 
-> **v0.1.3 status:** bootable base with a first Melon GUI. It boots into a full-screen page where you load and
+> **v0.1.4 status:** bootable base with a first Melon GUI. It boots into a full-screen page where you load and
 > save presets, build the chain (add, replace, move, remove, on/off), set the parameters of each block and join
 > a Wi-Fi network, with mouse, touch or keyboard. The Livtra NexFoot and the phone app work as on the pedal. Parallel paths
 > (see `docs/concept.md`) come next.
@@ -25,6 +25,7 @@ real-time kernel.
 | First-boot benchmark | measures every plugin on *this* computer → `/data/plugin_costs.json` (the pedal's DSP limit) |
 | Melon GUI + kiosk | `cage` + Chromium full screen on http://127.0.0.1:8080: **Play** (presets, chain, block parameters) and **System** (Wi-Fi, interface, computer, benchmark, power). Melon branding from `melon_plugins/branding`, Fredoka font |
 | Wi-Fi | NetworkManager; scan / join / forget from the GUI (Wi-Fi button in the header) through melon-pedald, as in the phone app. A polkit rule lets the `netdev` group manage it; saved networks live in `/data/network` on the stick |
+| SSH | `ssh melon@<address>` (address on the System page), password **StudioFX**, full `sudo` without a password. Host keys are made once per stick and kept on `/data`. Anyone on the same network who knows the password can log in: change it for the session with `passwd`, or don't join untrusted networks |
 | USB import | a FAT32/exFAT stick with `put_NAM_here` / `put_IR_here` folders is copied to `/data/media` |
 
 ## Use it
@@ -47,7 +48,7 @@ switch Secure Boot off in its firmware settings.
 (`JACK_PERIOD=128`, `JACK_NPERIODS=3` by default), MIDI footswitch options (`PEDALD_ARGS`). Per-interface
 buffer and ports: `/data/config/audio.d/<card id>.conf`. After a change: **Restart audio** on the status page.
 
-Text console: Ctrl+Alt+F1 (user `melon`, no password; `sudo` works). Back to the status page: Ctrl+Alt+F7.
+Text console: Ctrl+Alt+F1 (logs in as `melon` by itself; `sudo` works). Back to the GUI: Ctrl+Alt+F7. From another computer: `ssh melon@<address>`, password `StudioFX`.
 
 | What | Command |
 |---|---|

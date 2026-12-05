@@ -298,9 +298,10 @@
         <div class="row"><span>Address</span><span id="wifiIp">–</span></div>
         <div class="row"><span>Signal</span><span id="wifiSignal">–</span></div>
         <div class="row"><span>Saved networks</span><span id="wifiSaved">–</span></div>
+        <div class="row"><span>Remote access</span><span id="wifiSsh" style="font-family:monospace">–</span></div>
         <div class="actions"><button class="primary" id="wifiOpen">Wi-Fi networks…</button></div>
         <p class="hint">Not needed to play. Wi-Fi is for updates, downloading NAM models and IRs, and reaching this computer
-          from another one. Networks you join are saved on the stick.</p>
+          from another one. Networks you join are saved on the stick. SSH: user <b>melon</b>, password <b>StudioFX</b>.</p>
       </div>
       <div class="card">
         <h2>Audio interface</h2>
@@ -641,6 +642,7 @@ function drawWifiStatus() {
   $('wifiIp').textContent = on && st.ip ? `${st.ip} (${st.hostname || ''})` : '–';
   $('wifiSignal').textContent = on && st.signal !== null && st.signal !== undefined ? `${st.signal}%` : '–';
   $('wifiSaved').textContent = (w.saved || []).length ? w.saved.join(', ') : 'none';
+  $('wifiSsh').textContent = on && st.ip ? `ssh melon@${st.ip}` : '–';
 }
 
 /* ask melon-pedald for the Wi-Fi status now and then (it only sends it when asked or after a change) */

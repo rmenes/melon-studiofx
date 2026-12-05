@@ -9,14 +9,14 @@ getent group melon-media >/dev/null || groupadd --system melon-media
 # netdev: may manage NetworkManager (Wi-Fi from the GUI; polkit rule 50-melon-networkmanager.rules)
 getent group netdev >/dev/null || groupadd --system netdev
 
-# the user "melon" (uid 1000, no password) exists in the image itself, so the services and the autologin
+# the user "melon" (uid 1000, password StudioFX for SSH; the console logs in by itself) exists in the image itself, so the services and the autologin
 # never depend on live-config creating it at boot. /home/melon is re-created by data-setup when the
 # persistent /home (melon-data) hides the one made here.
 if ! getent passwd melon >/dev/null; then
     useradd --create-home --uid 1000 --shell /bin/bash --comment Melon melon
 fi
-passwd -d melon
-for g in audio video render input plugdev netdev bluetooth melon-media sudo; do
+echo 'melon:StudioFX' | chpasswd
+for g in audio video render input plugdev netdev bluetooth melon-media sudo systemd-journal adm; do
     getent group "$g" >/dev/null && usermod -aG "$g" melon
 done
 
@@ -27,6 +27,11 @@ bash /opt/melon/system/setup-usb-import.sh || true
 
 chmod 755 /usr/local/lib/melon-studiofx/* /etc/systemd/system-generators/melon-cpu-affinity
 chmod 440 /etc/sudoers.d/melon-studiofx
+visudo -cf /etc/sudoers.d/melon-studiofx
+chmod 644 /etc/ssh/sshd_config.d/50-melon-studiofx.conf
+# SSH host keys: not baked into the image (every stick would share them); data-setup makes them once
+# per stick and keeps them on /data, so the fingerprint stays the same across reboots
+rm -f /etc/ssh/ssh_host_*
 chmod 644 /etc/polkit-1/rules.d/50-melon-networkmanager.rules
 
 # copy of the defaults where the pedal expects them (replaced by a link to /data/config at boot)
@@ -35,7 +40,7 @@ install -m 644 /usr/share/melon-studiofx/melon-pedal.default /etc/default/melon-
 # services
 systemctl enable melon-studiofx-data.service melon-pedal.target melon-jack.service melon-modhost.service \
     melon-pedald.service melon-status.service melon-kiosk.service melon-bench-auto.service bluetooth.service \
-    NetworkManager.service
+    NetworkManager.service ssh.service
 # the pedal's LCD service doesn't exist on a laptop
 systemctl mask melon-display.service
 
