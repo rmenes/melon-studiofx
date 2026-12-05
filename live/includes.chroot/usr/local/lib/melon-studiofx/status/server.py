@@ -226,6 +226,49 @@ def status(link):
     }
 
 
+AUDIO_CONF_DIR = "/data/config/audio.d"     # = /etc/melon-pedal/audio.d (symlink made by data-setup)
+DEFAULTS = "/data/config/melon-pedal"      # = /etc/default/melon-pedal
+PERIODS = (64, 128, 256, 512, 1024)
+
+
+def set_kv(path, values):
+    """Sets KEY=value lines in a shell-style settings file (keeps every other line and comment)."""
+    lines = []
+    try:
+        with open(path) as f:
+            lines = f.read().splitlines()
+    except OSError:
+        pass
+    left = dict(values)
+    for n, line in enumerate(lines):
+        key = line.split("=", 1)[0].strip()
+        if not line.lstrip().startswith("#") and key in left:
+            lines[n] = f"{key}={left.pop(key)}"
+    lines += [f"{k}={v}" for k, v in left.items()]
+    tmp = path + ".tmp"
+    with open(tmp, "w") as f:
+        f.write("\n".join(lines) + "\n")
+    os.replace(tmp, path)
+
+
+def set_buffer(period, nperiods):
+    """JACK buffer for the interface in use (remembered per interface), then restart the audio."""
+    if period not in PERIODS or nperiods not in (2, 3):
+        return False
+    card = read_kv("/run/melon-pedal/audio.env").get("MELON_CARD", "")
+    if card and card != "none" and "/" not in card:
+        path = os.path.join(AUDIO_CONF_DIR, card + ".conf")
+        if not os.path.exists(path):
+            with open(path, "w") as f:
+                f.write(f"# {card}: settings written by the Melon StudioFX GUI (System > Audio interface)\n")
+        set_kv(path, {"PERIOD": period, "NPERIODS": nperiods})
+    else:
+        set_kv(DEFAULTS, {"JACK_PERIOD": period, "JACK_NPERIODS": nperiods})
+    print(f"buffer: {period} x {nperiods} for {card or 'all interfaces'}", flush=True)
+    sudo_systemctl("restart", "--no-block", "melon-pedal.target")
+    return True
+
+
 def sudo_systemctl(*args):
     subprocess.Popen(["sudo", "-n", "/usr/bin/systemctl"] + list(args),
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -256,6 +299,8 @@ def action(link, req):
         return link.send({"op": "block_on", "b": int(req["b"])})
     if a == "select":
         return link.send({"op": "select_block", "b": int(req["b"])})
+    if a == "buffer":
+        return set_buffer(int(req["period"]), int(req["nperiods"]))
     if a == "bench":
         sudo_systemctl("start", "--no-block", "melon-bench.service")
         return True

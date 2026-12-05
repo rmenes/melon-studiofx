@@ -147,7 +147,7 @@
   .bigtitle { font: 600 22px var(--round); margin-bottom: 6px; }
 
   /* waiting screen */
-  #waiting { position: fixed; inset: 0; background: var(--night); z-index: 5; display: none; flex-direction: column;
+  #waiting { position: fixed; inset: 0; top: var(--head, 84px); background: var(--night); z-index: 5; display: none; flex-direction: column;
              align-items: center; justify-content: center; gap: 14px; text-align: center; }
   #waiting.on { display: flex; }
   #waiting svg { width: 300px; height: 176px; animation: bob 2.4s ease-in-out infinite; }
@@ -197,6 +197,12 @@
   .pwrow { display: flex; gap: 8px; align-items: center; }
   .pwrow .nameinput { flex: 1; }
   .lock { font-size: 14px; }
+
+  #dropBtn { display: none; background: var(--amber); border-color: var(--amber); color: var(--night); font-size: 15px; }
+  #dropBtn.on { display: inline-block; }
+  .bufrow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+  .bufrow button { min-height: 40px; padding: 0 12px; font-size: 14px; }
+  .bufrow button.on { background: var(--rind); border-color: var(--rind); color: var(--night); }
 
   #toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); z-index: 20; background: var(--amber); color: var(--night);
            font: 600 17px var(--round); padding: 12px 20px; border-radius: 14px; display: none; max-width: 80vw; text-align: center; }
@@ -252,6 +258,7 @@
     <button data-view="system">System</button>
   </nav>
   <span class="grow"></span>
+  <button id="dropBtn" title="Audio dropouts: open the buffer setting">Dropouts</button>
   <button id="wifiBtn" class="off" title="Wi-Fi"><span class="bars" id="wifiBars"><i></i><i></i><i></i><i></i></span><span id="wifiName">Wi-Fi</span></button>
   <div class="meter"><span id="dspText">DSP –</span><div class="track"><div class="fill" id="dspFill"></div></div></div>
   <button id="bypassBtn">Bypass</button>
@@ -300,9 +307,13 @@
         <div class="bigtitle" id="card">…</div>
         <div class="row"><span>Buffer</span><span id="buffer">…</span></div>
         <div class="row"><span>DSP load / peak</span><span id="load">…</span></div>
-        <div class="row"><span>Xruns</span><span id="xruns">…</span></div>
+        <div class="row"><span>Xruns (dropouts)</span><span id="xruns">…</span></div>
         <div class="row"><span>Services</span><span id="units">…</span></div>
-        <div class="actions"><button data-act="restart">Restart audio</button></div>
+        <h2 style="margin-top:14px">Buffer for this interface</h2>
+        <div class="bufrow" id="bufPeriods"></div>
+        <div class="bufrow" id="bufN"></div>
+        <p class="hint" id="bufHint"></p>
+        <div class="actions"><button class="primary" id="bufApply" disabled>Apply buffer</button><button data-act="restart">Restart audio</button></div>
         <p class="hint">Plug in any class-compliant USB interface: the pedal switches to it by itself (the one plugged in last wins).</p>
       </div>
       <div class="card">
@@ -848,7 +859,10 @@ function drawSystem(s) {
   $('units').className = bad.length && u['melon-bench'] !== 'active' ? 'warn' : 'ok';
   const d = (s.pedal.latest.state || {}).dsp || {};
   $('load').textContent = d.load !== undefined && d.load !== null ? `${Math.round(d.load)}% / ${Math.round(d.peak || 0)}%` : (d.predicted !== undefined ? `${Math.round(d.predicted)}% predicted` : '–');
-  $('xruns').textContent = d.xruns ?? '–';
+  $('xruns').textContent = d.xruns === undefined || d.xruns === null ? '–' :
+    `${d.xruns}` + (xrunRate > 0 ? ` · ${xrunRate.toFixed(1)} per second now` : ' · none now');
+  $('xruns').className = xrunRate > 0 ? 'warn' : 'ok';
+  drawBuffer(a);
   $('cpu').textContent = `${c.model} (${c.threads} threads)`;
   $('kernel').textContent = c.kernel + (c.rt ? ' · real-time' : ''); $('kernel').className = c.rt ? 'ok' : 'warn';
   $('cores').textContent = c.audio_cpus ? `${c.audio_cpus} / ${c.ctrl_cpus}` : 'not pinned';
@@ -862,9 +876,52 @@ function drawSystem(s) {
   $('benchlog').textContent = (b.log || []).join('\n');
 }
 
+/* xruns per second over the last ~10 s: steady dropouts mean the buffer is too small for this computer */
+const xrunHist = [];
+let xrunRate = 0;
+function trackXruns(st) {
+  const x = st && st.dsp ? st.dsp.xruns : null;
+  if (x === null || x === undefined) return;
+  const now = Date.now() / 1000;
+  if (xrunHist.length && x < xrunHist[xrunHist.length - 1][1]) xrunHist.length = 0;     // audio restarted
+  xrunHist.push([now, x]);
+  while (xrunHist.length > 2 && now - xrunHist[0][0] > 10) xrunHist.shift();
+  const [t0, x0] = xrunHist[0];
+  xrunRate = now - t0 >= 2 ? (x - x0) / (now - t0) : 0;
+  $('dropBtn').classList.toggle('on', xrunRate >= 0.5);
+  $('dropBtn').textContent = xrunRate >= 0.5 ? `Dropouts ${xrunRate >= 10 ? Math.round(xrunRate) : xrunRate.toFixed(1)}/s` : 'Dropouts';
+}
+
+let bufPick = null;           // {period, nperiods} chosen but not applied yet
+function drawBuffer(a) {
+  const cur = {period: +a.period || 0, nperiods: +a.nperiods || 0};
+  const pick = bufPick || cur;
+  const key = JSON.stringify([cur, pick, a.rate, a.card]);
+  if (sig.buffer === key) return;
+  sig.buffer = key;
+  const rate = +a.rate || 48000;
+  $('bufPeriods').replaceChildren(el('span', {class: 'hint', text: 'Frames'}), ...[64, 128, 256, 512, 1024].map(n =>
+    el('button', {class: n === pick.period ? 'on' : '', text: String(n), onclick: () => { bufPick = {...pick, period: n}; drawBuffer(a); }})));
+  $('bufN').replaceChildren(el('span', {class: 'hint', text: 'Periods'}), ...[2, 3].map(n =>
+    el('button', {class: n === pick.nperiods ? 'on' : '', text: `× ${n}`, onclick: () => { bufPick = {...pick, nperiods: n}; drawBuffer(a); }})));
+  const ms = (pick.period * pick.nperiods / rate * 1000).toFixed(1);
+  const dirty = pick.period !== cur.period || pick.nperiods !== cur.nperiods;
+  $('bufHint').textContent = `${pick.period} × ${pick.nperiods} = ${ms} ms of output buffer` +
+    (dirty ? ' (not applied yet).' : '.') + ' Dropouts or clicks: go up. Clean for a while: try one step down.' +
+    (a.card && a.card !== 'none' ? ` Remembered for ${a.card}.` : '');
+  $('bufApply').disabled = !dirty || !pick.period;
+}
+$('bufApply').addEventListener('click', () => {
+  const pick = bufPick; if (!pick) return;
+  confirmBox('Apply the new buffer?', `The audio restarts with ${pick.period} × ${pick.nperiods} (silence for a few seconds). The chain and its settings stay.`,
+    'Apply', async () => { if (await post('/api/action', {action: 'buffer', period: pick.period, nperiods: pick.nperiods})) { bufPick = null; toast('Restarting the audio…', true); } });
+});
+$('dropBtn').addEventListener('click', () => document.querySelector('nav button[data-view="system"]').click());
+
 function render() {
   const s = S; if (!s) return;
   const p = s.pedal, L = p.latest || {}, st = L.state;
+  trackXruns(st);
   drawSystem(s);
   drawWifiStatus(); drawWifi(); askWifi();
   const benching = (s.units || {})['melon-bench'] === 'active';
@@ -883,6 +940,12 @@ function render() {
   drawBlock(st, L.plugin);
   (p.errors || []).forEach(e => { if (e.id > seenError) { seenError = e.id; toast(e.msg); } });
 }
+
+function measureHeader() {
+  document.documentElement.style.setProperty('--head', (document.querySelector('header').offsetHeight + 8) + 'px');
+}
+window.addEventListener('resize', measureHeader);
+measureHeader();
 
 async function poll() {
   try {

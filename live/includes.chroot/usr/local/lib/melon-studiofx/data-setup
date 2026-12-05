@@ -40,10 +40,16 @@ if [ ! -f "$DATA/config/melon-pedal" ]; then
     install -o "$OWNER" -g "$GROUP" -m 664 /usr/share/melon-studiofx/melon-pedal.default "$DATA/config/melon-pedal"
 fi
 ln -sfn "$DATA/config/melon-pedal" /etc/default/melon-pedal
-# Own per-interface settings (buffer, ports) win over the shipped examples
-for f in "$DATA"/config/audio.d/*.conf; do
-    [ -e "$f" ] && cp "$f" /etc/melon-pedal/audio.d/
-done
+# Per-interface settings (buffer, ports) live on the stick: the shipped examples are copied there once,
+# then /etc/melon-pedal/audio.d points to /data/config/audio.d, where the GUI's buffer setting writes
+if [ -d /etc/melon-pedal/audio.d ] && [ ! -L /etc/melon-pedal/audio.d ]; then
+    for f in /etc/melon-pedal/audio.d/*.conf; do
+        [ -e "$f" ] && [ ! -e "$DATA/config/audio.d/$(basename "$f")" ] && \
+            install -o "$OWNER" -g "$GROUP" -m 664 "$f" "$DATA/config/audio.d/"
+    done
+    rm -rf /etc/melon-pedal/audio.d
+fi
+ln -sfn "$DATA/config/audio.d" /etc/melon-pedal/audio.d
 
 # Once: grow the melon-data partition to fill the USB stick (the image ships it at about 1 GB)
 if [ "$(cat "$RUN/persistence")" = persistent ] && [ ! -e "$DATA/.grown" ]; then

@@ -6,10 +6,11 @@
 JACK_DEVICE=auto
 # Order of preference when several are plugged in (card ids from "melon-audio list"), e.g. USB,Sono
 AUDIO_PREFER=
-# JACK buffer. 128 x 3 at 48 kHz = 8 ms of output buffer. Try 64 on a fast laptop, 256 if you hear clicks.
+# JACK buffer. 256 x 3 at 48 kHz = 16 ms of output buffer: works on most laptops' built-in sound and USB
+# interfaces. Lower it per interface on the GUI's System page (Audio interface > Buffer) if it stays clean.
 # Per-interface values: /data/config/audio.d/<card id>.conf (PERIOD, NPERIODS, RATE, CAPTURE, PLAYBACK)
 JACK_RATE=48000
-JACK_PERIOD=128
+JACK_PERIOD=256
 JACK_NPERIODS=3
 JACK_EXTRA=
 
