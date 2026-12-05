@@ -1,57 +1,163 @@
-# Melon StudioFX
+<p align="center">
+  <img src="docs/images/banner.webp" alt="Melon StudioFX: any laptop + one USB stick = a Melon multi-FX rig" width="100%">
+</p>
 
-A live USB Linux system that turns **any x86-64 laptop** (or a Steam Deck) into a Melon multi-FX:
-plug the stick and a class-compliant USB audio interface in, boot, play.
+<p align="center">
+  <a href="../../actions/workflows/build.yml"><img src="https://github.com/rmenes/melon-studiofx/actions/workflows/build.yml/badge.svg" alt="Build"></a>
+  <img src="https://img.shields.io/badge/version-0.2.0-FF5D73" alt="Version 0.2.0">
+  <img src="https://img.shields.io/badge/Debian_13-PREEMPT__RT-4CB35A" alt="Debian 13, PREEMPT_RT kernel">
+  <img src="https://img.shields.io/badge/x86--64-laptops_·_Steam_Deck-1E3A2B" alt="x86-64 laptops and Steam Deck">
+</p>
 
-It runs the same software as the [Melon Pedal](https://github.com/rmenes/melon_pedal) — JACK, mod-host,
-`melon-pedald` and the [Melon Plugins](https://github.com/rmenes/melon_plugins) — on Debian 13 with a
-real-time kernel.
+<p align="center">
+  <b>Plug the stick and a USB audio interface into a laptop, boot, play.</b><br>
+  Melon StudioFX is a live Linux system that boots straight into the Melon multi-FX:<br>
+  the same engine as the <a href="https://github.com/rmenes/melon_pedal">Melon Pedal</a>, running the
+  <a href="https://github.com/rmenes/melon_plugins">Melon Plugins</a>, on any x86-64 computer.
+</p>
 
-> **v0.2.0 status:** bootable base with the Melon GUI. It boots into a full-screen page where you load and
-> save presets, build the rig and set the parameters of each block, with mouse, touch or keyboard: up to
-> **4 signal paths** (each from its own input to its own output, as many as the interface has inputs), and
-> inside a path a **split into 2–4 parallel branches** that merge again. Wi-Fi, SSH / SFTP, buffer setting.
-> The Livtra NexFoot and the phone app work as on the pedal.
+<br>
 
-## What's in the image
+<p align="center">
+  <img src="docs/images/gui-play.webp" alt="The Melon StudioFX Play screen: presets, two signal paths, one split into two branches" width="92%">
+</p>
 
-| Part | What it does |
-|---|---|
-| Debian 13 "trixie", `linux-image-rt-amd64` | PREEMPT_RT kernel, firmware for most laptops' Wi-Fi, sound and graphics |
-| `melon-audio` (from melon_pedal) | picks the audio interface: the USB one plugged in last, else the laptop's own sound card |
-| JACK → mod-host → melon-pedald | the pedal's three services, unchanged, as user `melon` |
-| Melon Plugins (LV2) | every plugin, built for generic x86-64 so they run on old CPUs too |
-| `melon-cpu-affinity` | pins JACK and mod-host to the upper half of the CPU cores, the rest to the lower half |
-| melon-data partition | `/data` (NAM models, IRs, settings, benchmark), `/home` and Bluetooth pairings survive reboots |
-| First-boot benchmark | measures every plugin on *this* computer → `/data/plugin_costs.json` (the pedal's DSP limit) |
-| Melon GUI + kiosk | `cage` + Chromium full screen on http://127.0.0.1:8080: **Play** (presets, paths with their inputs / outputs, splits into branches, block parameters) and **System** (Wi-Fi, interface, buffer, computer, benchmark, power). Melon branding from `melon_plugins/branding`, Fredoka font |
-| Wi-Fi | NetworkManager; scan / join / forget from the GUI (Wi-Fi button in the header) through melon-pedald, as in the phone app. A polkit rule lets the `netdev` group manage it; saved networks live in `/data/network` on the stick |
-| SSH | `ssh melon@<address>` (address on the System page), password **StudioFX**, full `sudo` without a password. Host keys are made once per stick and kept on `/data`. Anyone on the same network who knows the password can log in: change it for the session with `passwd`, or don't join untrusted networks |
-| NAM models and IRs | Melon NAM reads **`/data/media/NAM`** (.nam, .aidax, .json), Melon Cab reads **`/data/media/IR`** (.wav, .aif, .flac); sub-folders are fine. Copy them with **SFTP** (FileZilla, WinSCP, `sftp melon@<address>`, password StudioFX: the folders `NAM` and `IR` in melon's home point there) or with the USB import below. New files appear the next time the model / IR list is opened |
-| Signal paths | melon-pedald 0.6 (`melon_pedal` branch `feature/paths`, see its `docs/multifx-design.md` §7): up to 4 paths, one per input, each with its own output; a path can split into 2–4 branches that merge again (an empty branch is the dry signal). A preset holds the whole rig |
-| USB import | a FAT32/exFAT stick with `put_NAM_here` / `put_IR_here` folders is copied to `/data/media` |
+## 🍉 What you get
 
-## Use it
+<table>
+<tr>
+<td width="50%" valign="top">
 
-1. Download `melon-studiofx-<version>-amd64.img.xz` from the [Releases](../../releases) page
-   (or the latest build: Actions → Build → Artifacts).
-2. Flash it to a USB stick (8 GB or more) with [balenaEtcher](https://etcher.balena.io/), or Rufus in
+**A pedalboard on screen**<br>
+Presets in 4 banks, the chain from **IN** to **OUT**, tap a block to edit it. Mouse, touch screen,
+keyboard or the Livtra NexFoot footswitch: they all stay in step.
+
+</td>
+<td width="50%" valign="top">
+
+**Up to 4 signal paths**<br>
+Each path has its own input and output: guitar on input 2, vocals on input 1, each with its own
+chain. As many paths as your interface has inputs.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+**Split and merge**<br>
+Split a path into 2–4 parallel branches that merge again: two amps blended, a wet/dry rig, a
+clean and a dirty sound side by side.
+
+</td>
+<td valign="top">
+
+**Every Melon Plugin**<br>
+Drives, NAM amp captures, cabinets with IRs, modulation, delays, reverbs, EQs, pitch and synths,
+built for any x86-64 CPU (old laptops too).
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+**Real-time audio**<br>
+PREEMPT_RT kernel, JACK, audio pinned to its own CPU cores, a per-computer DSP benchmark, and a
+buffer setting with a dropout warning.
+
+</td>
+<td valign="top">
+
+**Your stick, your rig**<br>
+Presets, settings, NAM models, IRs and Wi-Fi networks are saved on the stick. Copy files over SFTP or
+from another USB stick.
+
+</td>
+</tr>
+</table>
+
+## 🚀 Quick start
+
+1. **Download** `melon-studiofx-<version>-amd64.img.xz` from [Releases](../../releases), or the newest
+   build under [Actions](../../actions/workflows/build.yml) → latest run → Artifacts.
+2. **Flash** it to a USB stick (8 GB or more) with [balenaEtcher](https://etcher.balena.io/), or Rufus in
    **DD image** mode. Everything on the stick is erased.
-3. Plug the stick and your audio interface into the laptop, boot from USB (F12 / F9 / Esc boot menu;
-   Steam Deck: hold Volume Down and press Power).
-4. The first boot grows the `melon-data` partition to fill the stick and runs the benchmark once
-   (2–3 minutes, no sound meanwhile).
+3. **Boot** from the stick: the boot menu is usually F12, F9 or Esc. On a Steam Deck, hold **Volume Down**
+   and press **Power**. Your laptop's own system is not touched.
+4. **Plug in** a class-compliant USB audio interface. It is picked up by itself.
+5. The first boot measures every plugin on this computer (2–3 minutes, no sound meanwhile).
+   Then tap **IN** to choose the input your guitar is on, add blocks, and save a preset.
 
-Secure Boot: Debian's signed boot chain is used, so it usually boots with Secure Boot on. If a laptop refuses,
-switch Secure Boot off in its firmware settings.
+> [!TIP]
+> If a laptop refuses to boot with Secure Boot on, switch Secure Boot off in its firmware settings.
 
-### Settings
+## 🎛️ Signal paths
 
-`/data/config/melon-pedal` (on the stick; `/etc/default/melon-pedal` points to it): audio interface, buffer
-(`JACK_PERIOD=128`, `JACK_NPERIODS=3` by default), MIDI footswitch options (`PEDALD_ARGS`). Per-interface
-buffer and ports: `/data/config/audio.d/<card id>.conf`. After a change: **Restart audio** on the status page.
+```mermaid
+flowchart LR
+    in2([In 2 · guitar]) --> gate[Gate] --> dirt[Dirt]
+    dirt --> nam[NAM] --> cab[Cab] --> dly[Delay]
+    dirt --> cho[Chorus] --> dly
+    dly --> rev[Reverb] --> out12([Out 1+2])
+    in1([In 1 · vocals]) --> comp[Comp] --> rev2[Reverb] --> out34([Out 3+4])
 
-Text console: Ctrl+Alt+F1 (logs in as `melon` by itself; `sudo` works). Back to the GUI: Ctrl+Alt+F7. From another computer: `ssh melon@<address>`, password `StudioFX`.
+    classDef io fill:#1E3A2B,stroke:#7FD68A,color:#F4FBE9
+    classDef fx fill:#21402F,stroke:#4CB35A,color:#F4FBE9
+    classDef pink fill:#FF5D73,stroke:#C8384E,color:#0F2016
+    class in1,in2,out12,out34 io
+    class gate,cab,cho,dly,rev,comp,rev2 fx
+    class dirt,nam pink
+```
+
+- **+ Add path** gives the next input its own chain to its own output: up to 4, one per input (2 on a
+  PreSonus iOne, 4 on a 4-in / 4-out interface).
+- **Split** a path into branches A–D. The "+" before the split, in each branch and after the merge adds a
+  block right there; an empty branch carries the dry signal.
+- **Move to…** sends the selected block to another path or branch, with its settings.
+- A preset stores the whole rig: every path, its blocks and settings, and the inputs and outputs.
+
+<table>
+<tr>
+<td width="33%"><img src="docs/images/gui-io.webp" alt="Choosing a path's input and output"></td>
+<td width="33%"><img src="docs/images/gui-save.webp" alt="Saving a preset with the on-screen keyboard"></td>
+<td width="33%"><img src="docs/images/gui-wifi.webp" alt="Joining a Wi-Fi network"></td>
+</tr>
+<tr>
+<td align="center"><sub>Each path's input and output</sub></td>
+<td align="center"><sub>Save a preset (on-screen keyboard for touch screens)</sub></td>
+<td align="center"><sub>Wi-Fi, right from the header</sub></td>
+</tr>
+</table>
+
+## 🎚️ NAM models and IRs
+
+| | Folder on the stick | Files |
+|---|---|---|
+| **Melon NAM** (amp captures) | `/data/media/NAM` | `.nam`, `.aidax`, `.json` |
+| **Melon Cab** (cabinet IRs) | `/data/media/IR` | `.wav`, `.aif`, `.flac` |
+
+Sub-folders are fine. Two ways to get files there:
+
+- **SFTP** (FileZilla, WinSCP or `sftp`): connect to the address shown on the **System** page, user
+  `melon`, password `StudioFX`. The folders `NAM` and `IR` are right where you land.
+- **Another USB stick** (FAT32 or exFAT) with folders `put_NAM_here` and `put_IR_here`: plug it in and the
+  files are copied over.
+
+New files show up the next time you open the model or IR list.
+
+## 🛠️ Remote access and troubleshooting
+
+Once the laptop is on Wi-Fi (or a cable), its address is on the **System** page:
+
+```bash
+ssh melon@<address>          # password: StudioFX, full sudo without a password
+```
+
+> [!WARNING]
+> Anyone on the same network who knows the password can log in with full rights. Fine at home; on a
+> shared network, run `passwd` first (it lasts until the next reboot).
+
+On the laptop itself: **Ctrl+Alt+F1** opens a text console (already logged in as `melon`),
+**Ctrl+Alt+F7** goes back to the GUI.
 
 | What | Command |
 |---|---|
@@ -59,16 +165,49 @@ Text console: Ctrl+Alt+F1 (logs in as `melon` by itself; `sudo` works). Back to 
 | Pedal logs | `journalctl -u melon-pedald -f` |
 | JACK / mod-host, xruns | `journalctl -u melon-jack -u melon-modhost -f` |
 | First-boot steps (partition, settings) | `journalctl -u melon-studiofx-data` |
-| Re-run the benchmark | `sudo systemctl start melon-bench` |
+| Benchmark log | `journalctl -u melon-bench -b` or `/data/logs/bench-*.log` |
+| Re-run the benchmark | `sudo systemctl start melon-bench` (or **Run benchmark** on the System page) |
 | Pin audio to other cores | kernel option `melon.audiocpus=2,3 melon.ctrlcpus=0,1` |
 | Laptop with GPU trouble in the kiosk | `MELON_KIOSK_FLAGS="--disable-gpu"` in `/data/config/kiosk.env` |
 
-## Build it
+Settings live on the stick in `/data/config/melon-pedal` (interface, default buffer, MIDI footswitch options
+in `PEDALD_ARGS`) and `/data/config/audio.d/<card>.conf` (buffer per interface, written by the GUI).
 
-GitHub Actions builds the image on every push to `main` (`.github/workflows/build.yml`): first the components
-(mod-host, Melon Plugins, the pedal software) in a Debian 13 container, then the live image with live-build.
-Publishing a release attaches the `.img.xz`, the `.iso` and checksums. A manual run can pin
-`melon_pedal` / `melon_plugins` to a branch, tag or commit.
+## 🧪 Tested hardware
+
+| Computer | Interface | Notes |
+|---|---|---|
+| Dell laptop (Intel, HDA PCH sound) | PreSonus AudioBox iOne | guitar on input 2 (Hi-Z), 256 × 3 |
+
+Tried it on something else? Open an issue with the computer, the interface and the buffer that runs clean.
+
+<details>
+<summary><b>🔩 What's inside the image</b></summary>
+
+| Part | What it does |
+|---|---|
+| Debian 13 "trixie", `linux-image-rt-amd64` | PREEMPT_RT kernel, firmware for most laptops' Wi-Fi, sound and graphics |
+| `melon-audio` (from melon_pedal) + `usb-first` | picks the audio interface: a USB one first (the one plugged in last), else the laptop's own sound card |
+| JACK → mod-host → melon-pedald | the pedal's services as user `melon`; melon-pedald 0.6 adds signal paths and splits (`melon_pedal` branch `feature/paths`, its `docs/multifx-design.md` §7) |
+| Melon Plugins (LV2) | every plugin, built for generic x86-64 so they run on old CPUs too |
+| `melon-cpu-affinity` | pins JACK and mod-host to the upper half of the CPU cores, the rest to the lower half |
+| melon-data partition | `/data` (presets, NAM models, IRs, settings, benchmark, Wi-Fi, SSH keys), `/home` and Bluetooth pairings survive reboots; it grows to fill the stick at first boot |
+| First-boot benchmark | measures every plugin on *this* computer → `/data/plugin_costs.json`, so the pedal refuses a chain that wouldn't fit |
+| Melon GUI + kiosk | `cage` + Chromium full screen on http://127.0.0.1:8080 (`status/server.py`), talking to melon-pedald's remote API like the phone app; Melon branding, Fredoka and Barlow fonts |
+| Wi-Fi | NetworkManager through melon-pedald (as in the phone app); polkit rule for the `netdev` group; networks saved in `/data/network` |
+| SSH / SFTP | `openssh-server` + `openssh-sftp-server`; host keys made once per stick and kept in `/data/ssh` |
+| USB import | a FAT32/exFAT stick with `put_NAM_here` / `put_IR_here` folders is copied to `/data/media` |
+
+</details>
+
+<details>
+<summary><b>🏗️ Build it yourself</b></summary>
+
+GitHub Actions builds the image on every push to `main` (`.github/workflows/build.yml`): first the
+components (mod-host, Melon Plugins, the pedal software) in a Debian 13 container, then the live image with
+live-build. Publishing a release attaches the `.img.xz`, the `.iso` and checksums. A manual run can pin
+`melon_pedal` / `melon_plugins` to a branch, tag or commit. New work collects on the `next` branch and is
+merged into `main` when it's time for a build.
 
 Locally, on Debian 13 as root (a VM or a privileged container):
 
@@ -81,14 +220,23 @@ sudo ./build.sh                 # components + image  ->  out/
 | Path | Contents |
 |---|---|
 | `build.sh` | the whole build: components, `lb config`, `lb build`, `.img` |
-| `scripts/build-components.sh` | builds mod-host and the Melon Plugins, copies the pedal software → `components/out` |
+| `scripts/build-components.sh` | builds mod-host and the Melon Plugins, copies the pedal software and the GUI fonts → `components/out` |
 | `scripts/stage-melon.sh` | puts the components into the image and adapts the pedal's systemd units |
 | `scripts/make-image.sh` | ISO → `.img` with the `melon-data` persistence partition |
-| `live/` | live-build config: package list, chroot hook, files of the image (`includes.chroot`) |
+| `live/` | live-build config: package list, chroot hook, files of the image (`includes.chroot`), the GUI in `usr/local/lib/melon-studiofx/status` |
 | `image/persistence.conf` | what persists on `melon-data` |
-| `docs/` | concept and plans |
+| `docs/` | concept, plans and the images of this page |
 
-## Related repositories
+</details>
 
-- [rmenes/melon_pedal](https://github.com/rmenes/melon_pedal) — the pedal: `melon-pedald`, system services, hardware
-- [rmenes/melon_plugins](https://github.com/rmenes/melon_plugins) — the plugins (LV2 / VST3 / AU)
+## 🍉 The Melon family
+
+<table>
+<tr>
+<td align="center" width="33%"><a href="https://github.com/rmenes/melon_plugins"><b>Melon Plugins</b></a><br><sub>The effects: VST3 and LV2 for Windows, macOS and Linux</sub></td>
+<td align="center" width="33%"><a href="https://github.com/rmenes/melon_pedal"><b>Melon Pedal</b></a><br><sub>The Raspberry Pi floor pedal with LCD, knobs, footswitch and phone app</sub></td>
+<td align="center" width="33%"><b>Melon StudioFX</b><br><sub>The same rig on any laptop, from one USB stick</sub></td>
+</tr>
+</table>
+
+<p align="center"><br><img src="docs/images/melon-icon-64.png" alt="Melon" width="40"><br><sub>Made with 🍉</sub></p>

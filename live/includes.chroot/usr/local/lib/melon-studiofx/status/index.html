@@ -114,18 +114,18 @@
   .lanetag { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; margin-right: 6px;
              font: 700 14px var(--round); color: var(--leaf); }
   .lanetag button { min-height: 0; width: 26px; height: 26px; padding: 0; border-radius: 50%; font-size: 13px; line-height: 1; }
-  .addmini { flex: none; width: 52px; min-height: 52px; padding: 0; border-style: dashed; background: transparent; color: var(--leaf); font-size: 24px; }
+  .addmini { flex: none; width: 44px; min-height: 44px; padding: 0; border-style: dashed; background: transparent; color: var(--leaf); font-size: 24px; }
   .addpath { margin-top: 12px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
   .lane .block { min-height: 84px; }
   .pathbox .chain { align-items: center; }
   .pathbox .chain > .block, .pathbox .chain > .addblock, .pathbox .chain > .addmini { align-self: center; }
-  .wire { align-self: center; width: 22px; height: 4px; background: var(--rind); flex: none; }
-  .block { position: relative; flex: none; width: 168px; min-height: 104px; text-align: left; padding: 10px 12px 10px 16px;
+  .wire { align-self: center; width: 14px; height: 4px; background: var(--rind); flex: none; }
+  .block { position: relative; flex: none; width: 146px; min-height: 100px; text-align: left; padding: 10px 12px 10px 16px;
            border-radius: 18px; display: flex; flex-direction: column; gap: 2px; overflow: hidden; }
   .block::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 7px; background: var(--rind); }
   .block .cat { font: 700 12px var(--label); letter-spacing: .12em; color: var(--sage); text-transform: uppercase; }
   .block .nm { font: 600 17px/1.15 var(--round); padding-right: 30px; overflow-wrap: break-word; hyphens: auto; }
-  .block .nm.long { font-size: 15px; }
+  .block .nm.long { font-size: 14.5px; }
   .block .cost { font-size: 13px; color: var(--dim); margin-top: auto; }
   .block.off { opacity: .5; } .block.off::before { background: var(--dim); }
   .block.sel { border-color: var(--flesh); background: var(--rind-dark); box-shadow: 0 0 0 3px rgba(255,93,115,.25); }
@@ -134,7 +134,7 @@
          display: grid; place-items: center; background: var(--night); }
   .pwr svg { width: 18px; height: 18px; }
   .pwr.lit { border-color: var(--leaf); color: var(--leaf); }
-  .addblock { flex: none; width: 104px; min-height: 104px; border-style: dashed; background: transparent; color: var(--leaf); font-size: 34px; }
+  .addblock { flex: none; width: 84px; min-height: 100px; border-style: dashed; background: transparent; color: var(--leaf); font-size: 34px; }
 
   /* selected block */
   .blockpanel { margin-top: 16px; }
