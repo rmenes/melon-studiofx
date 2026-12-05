@@ -165,7 +165,7 @@ in `PEDALD_ARGS`) and `/data/config/audio.d/<card>.conf` (buffer per interface, 
 
 | Computer | Interface | Notes |
 |---|---|---|
-| Dell laptop (Intel, HDA PCH sound) | PreSonus AudioBox iOne | guitar on input 2 (Hi-Z), 256 × 3 |
+| Dell laptop (Intel, HDA PCH sound) | PreSonus AudioBox iOne | guitar on input 2 (Hi-Z) |
 
 Tried it on something else? Open an issue with the computer, the interface and the buffer that runs clean.
 
