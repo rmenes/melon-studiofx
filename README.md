@@ -7,7 +7,7 @@ It runs the same software as the [Melon Pedal](https://github.com/rmenes/melon_p
 `melon-pedald` and the [Melon Plugins](https://github.com/rmenes/melon_plugins) — on Debian 13 with a
 real-time kernel.
 
-> **v0.1.5 status:** bootable base with a first Melon GUI. It boots into a full-screen page where you load and
+> **v0.1.6 status:** bootable base with a first Melon GUI. It boots into a full-screen page where you load and
 > save presets, build the chain (add, replace, move, remove, on/off), choose the input and output, set the parameters of each block and join
 > a Wi-Fi network, with mouse, touch or keyboard. The Livtra NexFoot and the phone app work as on the pedal. Parallel paths
 > (see `docs/concept.md`) come next.
@@ -26,6 +26,7 @@ real-time kernel.
 | Melon GUI + kiosk | `cage` + Chromium full screen on http://127.0.0.1:8080: **Play** (presets, chain, block parameters) and **System** (Wi-Fi, interface, computer, benchmark, power). Melon branding from `melon_plugins/branding`, Fredoka font |
 | Wi-Fi | NetworkManager; scan / join / forget from the GUI (Wi-Fi button in the header) through melon-pedald, as in the phone app. A polkit rule lets the `netdev` group manage it; saved networks live in `/data/network` on the stick |
 | SSH | `ssh melon@<address>` (address on the System page), password **StudioFX**, full `sudo` without a password. Host keys are made once per stick and kept on `/data`. Anyone on the same network who knows the password can log in: change it for the session with `passwd`, or don't join untrusted networks |
+| NAM models and IRs | Melon NAM reads **`/data/media/NAM`** (.nam, .aidax, .json), Melon Cab reads **`/data/media/IR`** (.wav, .aif, .flac); sub-folders are fine. Copy them with **SFTP** (FileZilla, WinSCP, `sftp melon@<address>`, password StudioFX: the folders `NAM` and `IR` in melon's home point there) or with the USB import below. New files appear the next time the model / IR list is opened |
 | USB import | a FAT32/exFAT stick with `put_NAM_here` / `put_IR_here` folders is copied to `/data/media` |
 
 ## Use it

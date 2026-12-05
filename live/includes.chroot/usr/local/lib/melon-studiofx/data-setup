@@ -35,6 +35,13 @@ install -d -o "$OWNER" -g "$GROUP" -m 2775 "$DATA" "$DATA/media" "$DATA/media/NA
 install -d -o root -g root -m 700 "$DATA/network" "$DATA/network/system-connections"
 rfkill unblock wifi 2>/dev/null || true
 
+# Shortcuts in melon's home, where SFTP clients start: ~/NAM and ~/IR are the folders Melon NAM and
+# Melon Cab read (sub-folders are fine)
+for d in NAM IR; do
+    [ -e "/home/melon/$d" ] || ln -s "$DATA/media/$d" "/home/melon/$d"
+done
+chown -h melon:melon /home/melon/NAM /home/melon/IR 2>/dev/null || true
+
 # SSH host keys: made once per stick, kept on /data (the image ships none)
 install -d -o root -g root -m 700 "$DATA/ssh"
 for t in ed25519 ecdsa rsa; do

@@ -81,6 +81,8 @@ bluez
 network-manager
 # remote troubleshooting: ssh melon@<address> (password StudioFX)
 openssh-server
+# SFTP (FileZilla, WinSCP, sftp): copy NAM models and IRs to /data/media/NAM and /data/media/IR
+openssh-sftp-server
 wpasupplicant
 # Wi-Fi from the GUI: polkit lets the melon user (group netdev) manage NetworkManager; regulatory database
 polkitd
