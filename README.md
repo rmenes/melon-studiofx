@@ -92,21 +92,9 @@ from another USB stick.
 
 ## 🎛️ Signal paths
 
-```mermaid
-flowchart LR
-    in2([In 2 · guitar]) --> gate[Gate] --> dirt[Dirt]
-    dirt --> nam[NAM] --> cab[Cab] --> dly[Delay]
-    dirt --> cho[Chorus] --> dly
-    dly --> rev[Reverb] --> out12([Out 1+2])
-    in1([In 1 · vocals]) --> comp[Comp] --> rev2[Reverb] --> out34([Out 3+4])
-
-    classDef io fill:#1E3A2B,stroke:#7FD68A,color:#F4FBE9
-    classDef fx fill:#21402F,stroke:#4CB35A,color:#F4FBE9
-    classDef pink fill:#FF5D73,stroke:#C8384E,color:#0F2016
-    class in1,in2,out12,out34 io
-    class gate,cab,cho,dly,rev,comp,rev2 fx
-    class dirt,nam pink
-```
+<p align="center">
+  <img src="docs/images/signal-paths.webp" alt="Two signal paths: guitar on input 2 through gate and drive, split into NAM + Cab and Chorus, merged into delay and reverb to outputs 1+2; vocals on input 1 through compressor and reverb to outputs 3+4" width="100%">
+</p>
 
 - **+ Add path** gives the next input its own chain to its own output: up to 4, one per input (2 on a
   PreSonus iOne, 4 on a 4-in / 4-out interface).
